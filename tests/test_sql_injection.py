@@ -84,7 +84,8 @@ class TextFieldInjectionTests(AppTestCase):
 
 
 class ReportFilterInjectionTests(AppTestCase):
-    """Report filters are converted to numbers; anything else is ignored."""
+    """Report filters are converted to numbers. Blank = no filter;
+    any other non-numeric value is rejected with HTTP 400."""
 
     def setUp(self):
         super().setUp()
@@ -99,7 +100,7 @@ class ReportFilterInjectionTests(AppTestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(report_count(r), expected)
 
-    def test_injection_in_filters_is_ignored(self):
+    def test_injection_in_filters_is_rejected(self):
         payloads = {
             "genre_id": ["1 OR 1=1", "1; DROP TABLE novels", "1) OR (1=1"],
             "status_id": ["2 OR 1=1", "' OR '1'='1"],
@@ -110,19 +111,27 @@ class ReportFilterInjectionTests(AppTestCase):
             for value in values:
                 with self.subTest(field=field, value=value):
                     r = self.client.get("/report", query_string={field: value})
-                    self.assertEqual(r.status_code, 200)
-                    # Filter ignored => same result as no filter at all.
-                    self.assertEqual(report_count(r), self.total)
+                    self.assertEqual(r.status_code, 400)
         self.assertEqual(self.table_names() & EXPECTED_TABLES, EXPECTED_TABLES)
         self.assertEqual(self.novel_count(), self.total)
 
-    def test_invalid_numeric_filters_are_ignored(self):
+    def test_invalid_numeric_filters_are_rejected(self):
         for field in ["genre_id", "status_id", "min_rating", "max_rating"]:
-            for value in ["abc", "", "nan", "inf", "-inf", "1e999"]:
+            for value in ["abc", "nan", "inf", "-inf", "1e999", "1.5x"]:
                 with self.subTest(field=field, value=value):
                     r = self.client.get("/report", query_string={field: value})
-                    self.assertEqual(r.status_code, 200)
-                    self.assertEqual(report_count(r), self.total)
+                    self.assertEqual(r.status_code, 400)
+        # Ratings may be decimals, but genre/status ids must be integers.
+        self.assertEqual(self.client.get("/report?genre_id=1.5").status_code, 400)
+
+    def test_blank_filters_mean_no_filter(self):
+        # This is what the form sends for "All Genres" / empty rating boxes.
+        r = self.client.get("/report?genre_id=&status_id=&min_rating=&max_rating=")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(report_count(r), self.total)
+        r = self.client.get("/report?min_rating=+&max_rating=")  # whitespace only
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(report_count(r), self.total)
 
 
 class FormValidationTests(AppTestCase):

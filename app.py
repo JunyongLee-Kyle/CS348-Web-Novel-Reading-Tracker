@@ -19,6 +19,17 @@ def parse_finite_float(value):
     return number
 
 
+def parse_optional_filter(args, name, convert):
+    """Return None if the filter is missing or blank; otherwise convert it.
+
+    Raises ValueError if a non-blank value cannot be converted.
+    """
+    raw = args.get(name, "").strip()
+    if raw == "":
+        return None
+    return convert(raw)
+
+
 def parse_novel_form(form):
     """Convert submitted form fields to Python types BEFORE any SQL runs.
 
@@ -218,15 +229,18 @@ def delete_novel(novel_id):
 
 @app.route("/report")
 def report():
-    conn = get_db_connection()
+    # Filters are converted to numbers before any SQL runs.
+    # Missing or blank filter -> no filter ("All Genres", empty rating box).
+    # Any other non-numeric value (e.g. "abc", "1 OR 1=1", "nan") -> HTTP 400.
+    try:
+        genre_id = parse_optional_filter(request.args, "genre_id", int)
+        status_id = parse_optional_filter(request.args, "status_id", int)
+        min_rating = parse_optional_filter(request.args, "min_rating", parse_finite_float)
+        max_rating = parse_optional_filter(request.args, "max_rating", parse_finite_float)
+    except ValueError:
+        return "Invalid filter: genre, status, and ratings must be numbers.", 400
 
-    # Filters are converted to numbers first. If conversion fails
-    # (e.g. "abc", "1 OR 1=1", "nan"), Flask returns None and the
-    # filter is IGNORED, the same as leaving the field blank.
-    genre_id = request.args.get("genre_id", type=int)
-    status_id = request.args.get("status_id", type=int)
-    min_rating = request.args.get("min_rating", type=parse_finite_float)
-    max_rating = request.args.get("max_rating", type=parse_finite_float)
+    conn = get_db_connection()
 
     query, params = build_report_query(genre_id, status_id, min_rating, max_rating)
 
