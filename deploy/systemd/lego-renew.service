@@ -1,0 +1,14 @@
+# Renews the Let's Encrypt IP certificate (shortlived profile, 160 hours).
+# lego only renews when due (ARI, or about half the lifetime left for
+# short-lived certificates); the deploy hook reloads Nginx after a renewal.
+[Unit]
+Description=Renew the Let's Encrypt certificate for the novel tracker (lego)
+Wants=network-online.target
+After=network-online.target nginx.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/lego run --log.format text --accept-tos \
+    --domains 35.208.69.28 --http --http.webroot /var/www/acme \
+    --profile shortlived --key-type EC256 --path /etc/lego \
+    --deploy-hook "systemctl reload nginx"

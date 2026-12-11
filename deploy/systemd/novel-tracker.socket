@@ -1,0 +1,13 @@
+# Unix socket for Gunicorn, created by systemd.
+# Owned by www-data with mode 0660: only Nginx (and root) can connect.
+[Unit]
+Description=Web Novel Reading Tracker - Gunicorn socket
+
+[Socket]
+ListenStream=/run/novel-tracker.sock
+SocketUser=www-data
+SocketGroup=www-data
+SocketMode=0660
+
+[Install]
+WantedBy=sockets.target

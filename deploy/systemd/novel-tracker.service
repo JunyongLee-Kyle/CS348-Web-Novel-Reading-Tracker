@@ -1,0 +1,49 @@
+# Gunicorn running the Flask app from the isolated conda environment.
+[Unit]
+Description=Web Novel Reading Tracker (Gunicorn)
+Requires=novel-tracker.socket
+After=network.target
+
+[Service]
+Type=notify
+NotifyAccess=main
+User=noveltracker
+Group=noveltracker
+WorkingDirectory=/opt/novel-tracker
+
+# Patched Python/SQLite and Gunicorn from /opt/miniforge3 (not system Python).
+ExecStart=/opt/miniforge3/envs/cs348_stage3/bin/gunicorn --workers 2 --no-control-socket --access-logfile - --error-logfile - app:app
+ExecReload=/bin/kill -s HUP $MAINPID
+KillMode=mixed
+TimeoutStopSec=10
+Restart=on-failure
+RestartSec=3
+
+# Configuration (the secret key is passed as a systemd credential, never in Git).
+LoadCredential=secret_key:/etc/novel-tracker/secret_key
+Environment=NOVELS_SECRET_KEY_FILE=%d/secret_key
+Environment=NOVELS_DB=/var/lib/novel-tracker/novels.db
+Environment=NOVELS_BEHIND_PROXY=1
+Environment=NOVELS_COOKIE_SECURE=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+
+# Hardening: code and system are read-only; only the data directory is writable.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/novel-tracker
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

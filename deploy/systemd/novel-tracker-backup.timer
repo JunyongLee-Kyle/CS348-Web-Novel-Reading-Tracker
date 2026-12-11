@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily backup of the novel tracker database
+
+[Timer]
+OnCalendar=*-*-* 08:30:00
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

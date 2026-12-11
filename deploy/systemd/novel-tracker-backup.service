@@ -1,0 +1,18 @@
+# Daily consistent backup of the live database (SQLite online backup API),
+# run as the service user with the patched Python from the conda environment.
+[Unit]
+Description=Back up the novel tracker database
+
+[Service]
+Type=oneshot
+User=noveltracker
+Group=noveltracker
+UMask=0027
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/miniforge3/envs/cs348_stage3/bin/python /opt/novel-tracker/scripts/backup_db.py \
+    /var/lib/novel-tracker/novels.db /var/lib/novel-tracker/backups --keep 14
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/novel-tracker
+ProtectHome=yes
+PrivateTmp=yes

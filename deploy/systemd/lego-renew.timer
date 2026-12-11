@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the novel tracker certificate for renewal every 6 hours
+
+[Timer]
+OnCalendar=*-*-* 00,06,12,18:17:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
