@@ -1,6 +1,10 @@
 
 PRAGMA foreign_keys = ON;
 
+-- Stage 3: WAL journal mode lets readers and one writer work at the same
+-- time. This setting is stored in the database file (persistent).
+PRAGMA journal_mode = WAL;
+
 -- 1. Genres Table
 CREATE TABLE genres (
     genre_id INTEGER PRIMARY KEY,

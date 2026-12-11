@@ -21,6 +21,9 @@ PRODUCTION_DB = PROJECT_ROOT / "novels.db"
 class AppTestCase(unittest.TestCase):
     def setUp(self):
         self._tmpdir = tempfile.TemporaryDirectory()
+        # Cleanups run last-in-first-out, so this runs AFTER every
+        # connection opened by connect() has been closed.
+        self.addCleanup(self._tmpdir.cleanup)
         self.db_path = Path(self._tmpdir.name) / "test.db"
 
         conn = sqlite3.connect(self.db_path)
@@ -29,6 +32,7 @@ class AppTestCase(unittest.TestCase):
 
         # Point the app at the test database for the duration of this test.
         self._original_db = database.DATABASE
+        self._original_timeout = database.BUSY_TIMEOUT_SECONDS
         database.DATABASE = self.db_path
         assert database.DATABASE != PRODUCTION_DB
 
@@ -37,7 +41,19 @@ class AppTestCase(unittest.TestCase):
 
     def tearDown(self):
         database.DATABASE = self._original_db
-        self._tmpdir.cleanup()
+        database.BUSY_TIMEOUT_SECONDS = self._original_timeout
+
+    def connect(self, timeout=5.0):
+        """A separate raw connection to the test DB (simulates another user).
+
+        isolation_level=None: no implicit transactions, so each test
+        controls BEGIN / COMMIT / ROLLBACK explicitly.
+        """
+        conn = sqlite3.connect(self.db_path, timeout=timeout, isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        self.addCleanup(conn.close)
+        return conn
 
     def query(self, sql, params=()):
         """Run a read-only check against the test database."""

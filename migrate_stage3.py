@@ -5,9 +5,11 @@ What it does:
   2. Records every row of genres, reading_statuses, and novels.
   3. Creates the Stage 3 indexes (IF NOT EXISTS) inside one transaction.
   4. Re-reads every row; if anything differs, it rolls back.
-  5. Runs PRAGMA integrity_check and foreign_key_check.
+  5. Switches the database to WAL journal mode (persistent setting).
+  6. Runs PRAGMA integrity_check and foreign_key_check.
 
-It only ADDS indexes; it never inserts, updates, or deletes rows.
+It only ADDS indexes and changes the journal mode; it never inserts,
+updates, or deletes rows.
 
 Usage:
     python3 migrate_stage3.py                # migrates novels.db
@@ -89,6 +91,12 @@ def migrate(db_path, backup_dir=PROJECT_ROOT / "backups"):
             conn.execute("ROLLBACK")
             raise
 
+        # WAL journal mode (persistent; must be set outside a transaction).
+        # Setting it again when it is already WAL is a no-op.
+        journal_mode = conn.execute("PRAGMA journal_mode = WAL").fetchone()[0]
+        if journal_mode != "wal":
+            raise RuntimeError(f"could not enable WAL mode (got {journal_mode!r})")
+
         integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
         fk_errors = conn.execute("PRAGMA foreign_key_check").fetchall()
         if integrity != "ok" or fk_errors:
@@ -101,6 +109,7 @@ def migrate(db_path, backup_dir=PROJECT_ROOT / "backups"):
             "already_present": sorted(set(INDEX_STATEMENTS) & already),
             "row_counts": {t: len(rows) for t, rows in before.items()},
             "integrity_check": integrity,
+            "journal_mode": journal_mode,
         }
     finally:
         conn.close()
@@ -114,6 +123,7 @@ def main():
     print(f"  Indexes created: {', '.join(result['created']) or '(none, already present)'}")
     print(f"  Already present: {', '.join(result['already_present']) or '(none)'}")
     print(f"  Rows unchanged:  {result['row_counts']}")
+    print(f"  journal_mode:    {result['journal_mode']}")
     print(f"  integrity_check: {result['integrity_check']}")
 
 

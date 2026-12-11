@@ -137,6 +137,7 @@ class MigrationTests(unittest.TestCase):
             conn.execute(f"DROP INDEX {name}")
         conn.execute("UPDATE novels SET rating = 7.3 WHERE novel_id = 2")  # non-default data
         conn.commit()
+        conn.execute("PRAGMA journal_mode = DELETE")  # Stage 2 used the default mode
         conn.close()
 
     def tearDown(self):
@@ -156,6 +157,10 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(result["created"], sorted(INDEX_STATEMENTS))
         self.assertEqual(self.rows(self.db_path), before)
         self.assertEqual(result["integrity_check"], "ok")
+        self.assertEqual(result["journal_mode"], "wal")
+        conn = sqlite3.connect(self.db_path)  # persistent: a NEW connection sees WAL
+        self.assertEqual(conn.execute("PRAGMA journal_mode").fetchone()[0], "wal")
+        conn.close()
         # The backup is a full, readable copy of the pre-migration data.
         self.assertTrue(result["backup"].exists())
         self.assertEqual(self.rows(result["backup"]), before)
@@ -165,6 +170,7 @@ class MigrationTests(unittest.TestCase):
         after_first = self.rows(self.db_path)
         second = migrate(self.db_path, backup_dir=self.tmp / "backups")
         self.assertEqual(second["created"], [])
+        self.assertEqual(second["journal_mode"], "wal")
         self.assertEqual(second["already_present"], sorted(INDEX_STATEMENTS))
         self.assertEqual(self.rows(self.db_path), after_first)
 
@@ -183,6 +189,9 @@ class InitDbTests(unittest.TestCase):
             count = conn.execute("SELECT COUNT(*) FROM novels").fetchone()[0]
             conn.close()
             self.assertEqual(count, 15)
+            conn = sqlite3.connect(path)
+            self.assertEqual(conn.execute("PRAGMA journal_mode").fetchone()[0], "wal")
+            conn.close()
             with self.assertRaises(FileExistsError):
                 init_db(path)
 

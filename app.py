@@ -1,7 +1,9 @@
 import math
+import sqlite3
+from contextlib import closing
 
 from flask import Flask, render_template, request, redirect, url_for
-from database import get_db_connection
+from database import get_db_connection, transaction
 
 
 app = Flask(__name__)
@@ -91,55 +93,31 @@ def build_report_query(genre_id=None, status_id=None,
 
     return query, params
 
-@app.route("/")
-def index():
-    conn = get_db_connection()
-
-    novels = conn.execute("""
-        SELECT
-            n.novel_id,
-            n.title,
-            n.author,
-            n.total_chapters,
-            n.current_chapter,
-            n.rating,
-            g.name AS genre,
-            s.name AS status
-        FROM novels n
-        JOIN genres g ON n.genre_id = g.genre_id
-        JOIN reading_statuses s ON n.status_id = s.status_id
-        ORDER BY n.novel_id
-    """).fetchall()
-
-    conn.close()
-
-    return render_template("index.html", novels=novels)
+@app.errorhandler(sqlite3.IntegrityError)
+def handle_integrity_error(error):
+    # A CHECK / FOREIGN KEY / NOT NULL rule rejected the data. The transaction
+    # was already rolled back by transaction(); the details stay in the log.
+    app.logger.warning("Integrity error: %s", error)
+    return (
+        "Invalid data: the values break a database rule "
+        "(e.g. current chapter cannot exceed total chapters, "
+        "rating must be 0-10, genre/status must exist).",
+        400,
+    )
 
 
-@app.route("/add", methods=["GET", "POST"])
-def add_novel():
-    conn = get_db_connection()
+@app.errorhandler(sqlite3.OperationalError)
+def handle_operational_error(error):
+    # Most likely "database is locked": another connection held the write
+    # lock longer than the busy timeout. Do not expose internal details.
+    app.logger.warning("Database operational error: %s", error)
+    if "locked" in str(error) or "busy" in str(error):
+        return "The database is busy. Please try again in a moment.", 503
+    return "A database error occurred.", 500
 
-    if request.method == "POST":
-        try:
-            values = parse_novel_form(request.form)
-        except ValueError:
-            conn.close()
-            return "Invalid input: chapters, rating, genre, and status must be numbers.", 400
 
-        # All 7 values are bound to ? placeholders; none are put into the SQL text.
-        conn.execute("""
-            INSERT INTO novels
-            (title, author, total_chapters,
-             current_chapter, rating, genre_id, status_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, values)
-
-        conn.commit()
-        conn.close()
-
-        return redirect(url_for("index"))
-
+def load_dropdown_options(conn):
+    """Genre and status options for the <select> menus (read from the DB)."""
     genres = conn.execute(
         "SELECT * FROM genres ORDER BY name"
     ).fetchall()
@@ -148,7 +126,60 @@ def add_novel():
         "SELECT * FROM reading_statuses ORDER BY status_id"
     ).fetchall()
 
-    conn.close()
+    return genres, statuses
+
+
+# Every route opens its connection with closing(...), so the connection is
+# closed even if an exception is raised. Every group of statements runs in
+# transaction(...), which commits on success and rolls back on any error.
+
+@app.route("/")
+def index():
+    with closing(get_db_connection()) as conn:
+        # A single SELECT is already atomic (SQLite runs it in its own
+        # read transaction), so no explicit transaction is needed here.
+        novels = conn.execute("""
+            SELECT
+                n.novel_id,
+                n.title,
+                n.author,
+                n.total_chapters,
+                n.current_chapter,
+                n.rating,
+                g.name AS genre,
+                s.name AS status
+            FROM novels n
+            JOIN genres g ON n.genre_id = g.genre_id
+            JOIN reading_statuses s ON n.status_id = s.status_id
+            ORDER BY n.novel_id
+        """).fetchall()
+
+    return render_template("index.html", novels=novels)
+
+
+@app.route("/add", methods=["GET", "POST"])
+def add_novel():
+    if request.method == "POST":
+        try:
+            values = parse_novel_form(request.form)
+        except ValueError:
+            return "Invalid input: chapters, rating, genre, and status must be numbers.", 400
+
+        with closing(get_db_connection()) as conn:
+            with transaction(conn):
+                # All 7 values are bound to ? placeholders; none are put into the SQL text.
+                conn.execute("""
+                    INSERT INTO novels
+                    (title, author, total_chapters,
+                     current_chapter, rating, genre_id, status_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, values)
+
+        return redirect(url_for("index"))
+
+    with closing(get_db_connection()) as conn:
+        with transaction(conn):
+            genres, statuses = load_dropdown_options(conn)
 
     return render_template(
         "add_novel.html",
@@ -159,50 +190,53 @@ def add_novel():
 
 @app.route("/edit/<int:novel_id>", methods=["GET", "POST"])
 def edit_novel(novel_id):
-    conn = get_db_connection()
-
-    novel = conn.execute(
-        "SELECT * FROM novels WHERE novel_id = ?",
-        (novel_id,)
-    ).fetchone()
-
-    if novel is None:
-        conn.close()
-        return "Novel not found", 404
-
     if request.method == "POST":
         try:
             values = parse_novel_form(request.form)
         except ValueError:
-            conn.close()
             return "Invalid input: chapters, rating, genre, and status must be numbers.", 400
 
-        # Bound parameters: the 7 form values followed by the novel_id from the URL.
-        conn.execute("""
-            UPDATE novels
-            SET title = ?,
-                author = ?,
-                total_chapters = ?,
-                current_chapter = ?,
-                rating = ?,
-                genre_id = ?,
-                status_id = ?
-            WHERE novel_id = ?
-        """, values + (novel_id,))
+        with closing(get_db_connection()) as conn:
+            # Read-then-write: BEGIN IMMEDIATE takes the write lock up front,
+            # so no other connection can change or delete this novel between
+            # the existence check and the UPDATE. Form parsing happens
+            # BEFORE this point to keep the locked section short.
+            with transaction(conn, "IMMEDIATE"):
+                exists = conn.execute(
+                    "SELECT 1 FROM novels WHERE novel_id = ?",
+                    (novel_id,)
+                ).fetchone()
 
-        conn.commit()
-        conn.close()
+                if exists is not None:
+                    # Bound parameters: the 7 form values followed by the novel_id from the URL.
+                    conn.execute("""
+                        UPDATE novels
+                        SET title = ?,
+                            author = ?,
+                            total_chapters = ?,
+                            current_chapter = ?,
+                            rating = ?,
+                            genre_id = ?,
+                            status_id = ?
+                        WHERE novel_id = ?
+                    """, values + (novel_id,))
+
+        if exists is None:
+            return "Novel not found", 404
         return redirect(url_for("index"))
 
-    genres = conn.execute(
-        "SELECT * FROM genres ORDER BY name"
-    ).fetchall()
+    with closing(get_db_connection()) as conn:
+        # One read transaction: the novel and the dropdown options come
+        # from the same snapshot.
+        with transaction(conn):
+            novel = conn.execute(
+                "SELECT * FROM novels WHERE novel_id = ?",
+                (novel_id,)
+            ).fetchone()
+            genres, statuses = load_dropdown_options(conn)
 
-    statuses = conn.execute(
-        "SELECT * FROM reading_statuses ORDER BY status_id"
-    ).fetchall()
-
-    conn.close()
+    if novel is None:
+        return "Novel not found", 404
 
     return render_template(
         "edit_novel.html",
@@ -214,15 +248,12 @@ def edit_novel(novel_id):
 
 @app.route("/delete/<int:novel_id>", methods=["POST"])
 def delete_novel(novel_id):
-    conn = get_db_connection()
-
-    conn.execute(
-        "DELETE FROM novels WHERE novel_id = ?",
-        (novel_id,)
-    )
-
-    conn.commit()
-    conn.close()
+    with closing(get_db_connection()) as conn:
+        with transaction(conn):
+            conn.execute(
+                "DELETE FROM novels WHERE novel_id = ?",
+                (novel_id,)
+            )
 
     return redirect(url_for("index"))
 
@@ -240,21 +271,16 @@ def report():
     except ValueError:
         return "Invalid filter: genre, status, and ratings must be numbers.", 400
 
-    conn = get_db_connection()
-
     query, params = build_report_query(genre_id, status_id, min_rating, max_rating)
 
-    novels = conn.execute(query, params).fetchall()
-
-    genres = conn.execute(
-        "SELECT * FROM genres ORDER BY name"
-    ).fetchall()
-
-    statuses = conn.execute(
-        "SELECT * FROM reading_statuses ORDER BY status_id"
-    ).fetchall()
-
-    conn.close()
+    with closing(get_db_connection()) as conn:
+        # One read transaction for all three SELECTs. In WAL mode the
+        # snapshot is fixed at the first SELECT, so the rows, the statistics
+        # computed from them, and the dropdown options all reflect the same
+        # committed state, even if another user commits in between.
+        with transaction(conn):
+            novels = conn.execute(query, params).fetchall()
+            genres, statuses = load_dropdown_options(conn)
 
     count = len(novels)
 
