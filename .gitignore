@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# macOS
+.DS_Store
+
+# SQLite runtime files (WAL mode) and local backups / test databases
+*.db-wal
+*.db-shm
+*.db-journal
+backups/
+*.test.db
+
+# Large media (demo recordings are submitted separately)
+*.mov
+*.mp4

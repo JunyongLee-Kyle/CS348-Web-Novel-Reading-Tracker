@@ -1,0 +1,87 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Web Novel Reading Tracker</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 40px;
+            background-color: #f5f5f5;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+        }
+        th, td {
+            padding: 12px;
+            border: 1px solid #ddd;
+            text-align: left;
+        }
+        th {
+            background-color: #333;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <h1>My Web Novel Library</h1>
+    <p>
+        <a href="{{ url_for('add_novel') }}">
+            <button type="button">+ Add Novel</button>
+        </a>
+    </p>
+
+    <p>
+        <a href="{{ url_for('report') }}">
+            <button type="button">View Reading Report</button>
+        </a>
+    </p>
+
+    <table>
+        <tr>
+            <th>Title</th>
+            <th>Author</th>
+            <th>Genre</th>
+            <th>Progress</th>
+            <th>Rating</th>
+            <th>Status</th>
+            <th>Actions</th>
+        </tr>
+
+        {% for novel in novels %}
+        <tr>
+            <td>{{ novel.title }}</td>
+            <td>{{ novel.author }}</td>
+            <td>{{ novel.genre }}</td>
+            <td>
+                {{ novel.current_chapter }}
+                / {{ novel.total_chapters }}
+            </td>
+            <td>
+                {{ novel.rating if novel.rating is not none else "N/A" }}
+            </td>
+            <td>{{ novel.status }}</td>
+
+            <td>
+                <a href="{{ url_for('edit_novel', novel_id=novel.novel_id) }}">
+                    <button type="button">Edit</button>
+                </a>
+
+                <form
+                    action="{{ url_for('delete_novel', novel_id=novel.novel_id) }}"
+                    method="POST"
+                    style="display:inline;"
+                    onsubmit="return confirm('Delete this novel?');"
+                >
+                    <button type="submit">Delete</button>
+                </form>
+            </td>
+
+        </tr>
+        {% endfor %}
+    </table>
+</body>
+</html>

@@ -1,0 +1,130 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Reading Report</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 40px;
+            background: #f5f5f5;
+        }
+        form, .stats {
+            background: white;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        label {
+            display: inline-block;
+            margin: 10px;
+        }
+        input, select, button {
+            padding: 8px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+        }
+        th, td {
+            padding: 12px;
+            border: 1px solid #ddd;
+            text-align: left;
+        }
+        th {
+            background: #333;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <h1>Reading Report</h1>
+
+    <p><a href="/">Back to Library</a></p>
+
+    <form method="GET">
+        <label>Genre:
+            <select name="genre_id">
+                <option value="">All Genres</option>
+                {% for genre in genres %}
+                <option value="{{ genre.genre_id }}"
+                    {% if genre_id == genre.genre_id %}
+                    selected
+                    {% endif %}>
+                    {{ genre.name }}
+                </option>
+                {% endfor %}
+            </select>
+        </label>
+
+        <label>Status:
+            <select name="status_id">
+                <option value="">All Statuses</option>
+                {% for status in statuses %}
+                <option value="{{ status.status_id }}"
+                    {% if status_id == status.status_id %}
+                    selected
+                    {% endif %}>
+                    {{ status.name }}
+                </option>
+                {% endfor %}
+            </select>
+        </label>
+
+        <label>Min Rating:
+            <input type="number" name="min_rating"
+                   min="0" max="10" step="0.1"
+                   value="{{ min_rating if min_rating is not none else '' }}">
+        </label>
+
+        <label>Max Rating:
+            <input type="number" name="max_rating"
+                   min="0" max="10" step="0.1"
+                   value="{{ max_rating if max_rating is not none else '' }}">
+        </label>
+
+        <button type="submit">Generate Report</button>
+    </form>
+
+    <div class="stats">
+        <h2>Statistics</h2>
+        <p>Total Novels: {{ count }}</p>
+        <p>Average Rating:
+            {{ "%.2f"|format(avg_rating) if avg_rating is not none else "N/A" }}
+        </p>
+        <p>Average Progress:
+            {{ "%.1f"|format(avg_progress) ~ "%" if avg_progress is not none else "N/A" }}
+        </p>
+    </div>
+
+    <table>
+        <tr>
+            <th>Title</th>
+            <th>Genre</th>
+            <th>Status</th>
+            <th>Progress</th>
+            <th>Rating</th>
+        </tr>
+
+        {% for novel in novels %}
+        <tr>
+            <td>{{ novel.title }}</td>
+            <td>{{ novel.genre }}</td>
+            <td>{{ novel.status }}</td>
+            <td>
+                {{ novel.current_chapter }}
+                / {{ novel.total_chapters }}
+            </td>
+            <td>
+                {{ novel.rating if novel.rating is not none else "N/A" }}
+            </td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="5">No novels found.</td>
+        </tr>
+        {% endfor %}
+    </table>
+</body>
+</html>
