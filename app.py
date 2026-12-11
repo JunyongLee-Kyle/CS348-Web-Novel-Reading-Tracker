@@ -1,8 +1,42 @@
+import math
+
 from flask import Flask, render_template, request, redirect, url_for
 from database import get_db_connection
 
 
 app = Flask(__name__)
+
+
+def parse_finite_float(value):
+    """Convert text to a float, rejecting NaN and Infinity.
+
+    float() accepts "nan" and "inf", which are not meaningful ratings
+    (SQLite stores NaN as NULL). Raises ValueError for any bad input.
+    """
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("value must be a finite number")
+    return number
+
+
+def parse_novel_form(form):
+    """Convert submitted form fields to Python types BEFORE any SQL runs.
+
+    Returns a tuple in the column order used by the INSERT and UPDATE
+    statements. Raises ValueError if a numeric field is not a number.
+    Text fields (title, author) are returned unchanged: they are never
+    put into SQL text, only passed as bound ? parameters.
+    """
+    rating = form.get("rating", "").strip()
+    return (
+        form["title"],
+        form["author"],
+        int(form["total_chapters"]),
+        int(form["current_chapter"]),
+        parse_finite_float(rating) if rating else None,
+        int(form["genre_id"]),
+        int(form["status_id"]),
+    )
 
 @app.route("/")
 def index():
@@ -34,28 +68,19 @@ def add_novel():
     conn = get_db_connection()
 
     if request.method == "POST":
-        title = request.form["title"]
-        author = request.form["author"]
-        total_chapters = int(request.form["total_chapters"])
-        current_chapter = int(request.form["current_chapter"])
-        rating = request.form.get("rating")
-        genre_id = int(request.form["genre_id"])
-        status_id = int(request.form["status_id"])
+        try:
+            values = parse_novel_form(request.form)
+        except ValueError:
+            conn.close()
+            return "Invalid input: chapters, rating, genre, and status must be numbers.", 400
 
-        if rating == "":
-            rating = None
-        else:
-            rating = float(rating)
-
+        # All 7 values are bound to ? placeholders; none are put into the SQL text.
         conn.execute("""
             INSERT INTO novels
             (title, author, total_chapters,
              current_chapter, rating, genre_id, status_id)
             VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, (
-            title, author, total_chapters,
-            current_chapter, rating, genre_id, status_id
-        ))
+        """, values)
 
         conn.commit()
         conn.close()
@@ -93,16 +118,13 @@ def edit_novel(novel_id):
         return "Novel not found", 404
 
     if request.method == "POST":
-        title = request.form["title"]
-        author = request.form["author"]
-        total_chapters = int(request.form["total_chapters"])
-        current_chapter = int(request.form["current_chapter"])
-        rating = request.form.get("rating")
-        genre_id = int(request.form["genre_id"])
-        status_id = int(request.form["status_id"])
+        try:
+            values = parse_novel_form(request.form)
+        except ValueError:
+            conn.close()
+            return "Invalid input: chapters, rating, genre, and status must be numbers.", 400
 
-        rating = float(rating) if rating else None
-
+        # Bound parameters: the 7 form values followed by the novel_id from the URL.
         conn.execute("""
             UPDATE novels
             SET title = ?,
@@ -113,11 +135,7 @@ def edit_novel(novel_id):
                 genre_id = ?,
                 status_id = ?
             WHERE novel_id = ?
-        """, (
-            title, author, total_chapters,
-            current_chapter, rating,
-            genre_id, status_id, novel_id
-        ))
+        """, values + (novel_id,))
 
         conn.commit()
         conn.close()
@@ -160,11 +178,18 @@ def delete_novel(novel_id):
 def report():
     conn = get_db_connection()
 
+    # Filters are converted to numbers first. If conversion fails
+    # (e.g. "abc", "1 OR 1=1", "nan"), Flask returns None and the
+    # filter is IGNORED, the same as leaving the field blank.
     genre_id = request.args.get("genre_id", type=int)
     status_id = request.args.get("status_id", type=int)
-    min_rating = request.args.get("min_rating", type=float)
-    max_rating = request.args.get("max_rating", type=float)
+    min_rating = request.args.get("min_rating", type=parse_finite_float)
+    max_rating = request.args.get("max_rating", type=parse_finite_float)
 
+    # Dynamic SQL, built safely: only FIXED strings written in this file
+    # (" AND n.genre_id = ?", ...) are appended to the query text. User
+    # values go only into `params` and are bound to the ? placeholders,
+    # so they are always treated as data, never as SQL.
     query = """
         SELECT n.*, g.name AS genre, s.name AS status
         FROM novels n
