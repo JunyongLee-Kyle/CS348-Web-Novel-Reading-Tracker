@@ -1,4 +1,4 @@
-# Stage 3 Demo Guide (target: about 8 min 45 s; limit 5–10 min)
+# Stage 3 Demo Guide (target: about 9 min 15 s; limit 5–10 min)
 
 This guide gives the exact order, timestamps, what to show, commands to run,
 the expected output (taken from real runs), and a speaking script.
@@ -14,6 +14,15 @@ recording, and for the final check after cleanup.
 | `explain_report_queries.py` | `demo_novels.db`, opened read-only |
 | `scripts/lock_bug_probe.py` (old and new code) | a throwaway temporary copy of `demo_novels.db` (`--source`); the demo file itself is only read |
 | `unittest` runs | their own temporary databases built from `schema.sql` |
+| Deployed site (optional segment 6) | the server's database, **read only** in the demo (no add/edit/delete on the server) |
+
+**Python to use:** the project's `.venv` (it has Flask-WTF). Your default
+`python3` (Miniconda base) does not have Flask-WTF, so `app.py` would not
+import there. Run `source .venv/bin/activate` in Terminals 1 and 2. After
+that, `python3` means the `.venv` Python.
+
+- If `.venv` is missing, create it once:
+  `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`.
 
 ---
 
@@ -26,6 +35,7 @@ recording, and for the final check after cleanup.
 ```bash
 cd <your project folder>
 git status                                   # should be clean
+source .venv/bin/activate
 rm -f demo_novels.db demo_novels.db-wal demo_novels.db-shm
 sqlite3 novels.db ".backup demo_novels.db"   # safe copy of the real data
 NOVELS_DB=demo_novels.db python3 -m flask --app app run --debug --port 5001
@@ -39,6 +49,7 @@ Expected: `* Running on http://127.0.0.1:5001`.
 
 ```bash
 cd <your project folder>
+source .venv/bin/activate
 git worktree add /tmp/before_step3 before-step3   # old code (tag), for the bug demo
 clear
 ```
@@ -59,25 +70,31 @@ Leave it at the `sqlite>` prompt.
   - Turn on line numbers.
   - Use a font size that is readable on video.
 - **Browser:** <http://127.0.0.1:5001>.
+- **Second browser tab (for segment 6):** <https://35.208.69.28/>.
+  - Log in **before** recording (user `cs348`; the password is on the VM:
+    `sudo cat /etc/novel-tracker/basic_auth_password`), so no password
+    appears on video.
+  - Check that the padlock shows no warning.
 
 ### 3. Rehearsal check
 
 - Run `python3 -m unittest discover -s tests` once in Terminal 2.
-  Expected: `Ran 60 tests … OK`.
+  Expected: `Ran 72 tests … OK`.
 - Then `clear`.
 
 ### Line numbers to jump to
 
 | What | Where |
 |---|---|
-| `parse_finite_float` | `app.py:12` |
-| `parse_optional_filter` | `app.py:24` |
-| `parse_novel_form` | `app.py:35` |
-| `build_report_query` | `app.py:55` |
-| Error handlers | `app.py:96–116` |
-| `add_novel` (INSERT) | `app.py:161` |
-| `edit_novel` (BEGIN IMMEDIATE) | `app.py:192`, transaction at line 204 |
-| `report` (one read transaction) | `app.py:262`, transaction at line 281 |
+| CSRF setup (`CSRFProtect`, secret key) | `app.py:15–52` |
+| `parse_finite_float` | `app.py:55` |
+| `parse_optional_filter` | `app.py:67` |
+| `parse_novel_form` | `app.py:78` |
+| `build_report_query` | `app.py:98` |
+| Error handlers | `app.py:139–159` |
+| `add_novel` (INSERT) | `app.py:204` |
+| `edit_novel` (BEGIN IMMEDIATE) | `app.py:235`, transaction at line 247 |
+| `report` (one read transaction) | `app.py:305`, transaction at line 324 |
 | `get_db_connection` | `database.py:21` |
 | `transaction()` | `database.py:42` |
 | Index definitions | `schema.sql`, the "Stage 3 indexes" section |
@@ -94,7 +111,8 @@ Leave it at the `sqlite>` prompt.
 | 2:20–4:20 | 3. Indexes |
 | 4:20–7:30 | 4. Transactions, concurrency, isolation |
 | 7:30–8:30 | 5. Testing and AI usage |
-| 8:30–8:45 | 6. Closing |
+| 8:30–9:00 | 6. Deployment and CSRF (optional; cut it if you are over time) |
+| 9:00–9:15 | 7. Closing |
 
 ---
 
@@ -406,15 +424,15 @@ python3 -m unittest discover -s tests
 **Expected:**
 
 ```
-............................................................
+........................................................................
 ----------------------------------------------------------------------
-Ran 60 tests in 1.4s
+Ran 72 tests in 1.6s
 OK
 ```
 
-> "Here's the full suite: 60 tests, covering CRUD, report statistics,
-> dropdowns, injection, index usage, rollback, snapshots, and concurrent
-> writers. Every test uses a temporary database built from schema.sql, and
+> "Here's the full suite: 72 tests, covering CRUD, report statistics,
+> dropdowns, injection, index usage, rollback, snapshots, concurrent
+> writers, and CSRF protection. Every test uses a temporary database built from schema.sql, and
 > the concurrency tests use separate connections with events and barriers
 > instead of sleeps. I also broke the code on purpose, for example by
 > removing the report transaction, to make sure the right tests fail."
@@ -428,8 +446,9 @@ OK
 > results. Claude Code worked in my project folder for Stage 3. It
 > inspected my code, audited every query, implemented the indexes, the
 > migration, the transaction handling, and WAL mode, wrote the tests, and
-> drafted the documentation. I approved every step before it went to the
-> next one. For example, I chose to add the status index. I reviewed each
+> drafted the documentation. It also helped me deploy the app to a Google
+> Cloud VM and add CSRF protection. I approved every step before it went
+> to the next one. For example, I chose to add the status index. I reviewed each
 > change as a git commit, and I ran the tests and the demos myself."
 
 **Note:** only say the last sentence if it's true by the time you record.
@@ -438,7 +457,35 @@ Section 11).
 
 ---
 
-## 6. Closing (8:30–8:45)
+## 6. Deployment and CSRF (8:30–9:00, optional)
+
+**Show:** the browser tab at <https://35.208.69.28/> (already logged in),
+then Terminal 2.
+
+1. Click the padlock: the certificate is valid for the IP address.
+2. Open **View Reading Report** on the deployed site (read only; don't
+   add, edit, or delete on the server during the demo).
+3. In Terminal 2, against the **local** demo app (no password involved):
+
+```bash
+curl -s -X POST http://127.0.0.1:5001/delete/999999
+```
+
+**Expected:** `Invalid or missing form token. Please reload the page and try again.`
+
+- Novel 999999 does not exist, so nothing could be deleted even if the
+  check failed.
+
+> "The app is also deployed on a Google Cloud VM. Nginx serves it over
+> HTTPS with a Let's Encrypt certificate for the IP address and asks for a
+> password. Behind it, Gunicorn runs the same code with SQLite 3.55.0,
+> which includes the WAL-reset fix. Because browsers send that password
+> automatically, I added CSRF protection: every form has a hidden token,
+> and a POST without it is rejected, like this curl request."
+
+---
+
+## 7. Closing (9:00–9:15)
 
 > "To summarize: all queries are parameterized, the report filters are
 > backed by indexes verified with EXPLAIN QUERY PLAN, every write runs in a
@@ -450,6 +497,7 @@ Section 11).
 ## After recording (cleanup)
 
 Stop the app (Ctrl+C in Terminal 1) and quit sqlite3 (`.quit`) first.
+Run `deactivate` to leave the `.venv` when you are done.
 
 ```bash
 git worktree remove /tmp/before_step3
@@ -576,10 +624,14 @@ migration compares every row before committing. After all migrations, the
 hash still matches. The tests use only temporary databases.
 
 **Q18. Is your SQLite version affected by the WAL-reset bug?**
-Yes. The SQLite docs say versions 3.7.0 through 3.51.2 may have it, and my
-Python uses 3.51.1. It needs two connections writing or checkpointing at
-the same instant, and it's rare. The fix is a Python build with SQLite
-3.51.3 or newer. I documented it as a limitation.
+The SQLite docs say versions 3.7.0 through 3.51.2 may have it. It needs
+two connections writing or checkpointing at the same instant, and it's
+rare.
+- **Deployed server:** not affected. It runs Python from a Miniforge
+  environment with SQLite 3.55.0, which I checked with
+  `sqlite3.sqlite_version` in the Python that actually serves requests.
+- **My Mac:** the default Python still has 3.51.1, which is affected. My
+  project's `.venv` has 3.54.1.
 
 **Q19. How did you use AI, and how do you know the code is right?**
 ChatGPT for planning, design discussions, and explanations. Claude Code to
@@ -587,6 +639,24 @@ implement Stage 3 step by step, with my approval at each step. I reviewed
 each git commit, ran the tests and the demos myself, and checked the
 claims against the SQLite, Python, and Flask docs linked in the README.
 (Say only what you have actually done.)
+
+**Q20. Why did you add CSRF protection, and how does it work?**
+The deployed site uses HTTP Basic Auth, and browsers attach those
+credentials to every request to the site, even one that another website
+triggers. Flask-WTF puts a random token in each of my POST forms, tied to
+my session cookie. Every POST must send it back. Another site can't read
+the token, so a forged request gets 400 and changes nothing. GET requests,
+like the report, don't change data, so they don't need it.
+
+**Q21. How is the deployment secured?**
+- The password is only ever requested over HTTPS. Port 80 just redirects.
+- The certificate is a trusted Let's Encrypt certificate for the IP
+  address, and it renews automatically.
+- The app runs as a non-login user that cannot modify its own code.
+- Gunicorn listens on a Unix socket that only Nginx can open.
+- SSH accepts keys only, never root and never passwords.
+- Only ports 80, 443, and 22 are open.
+- Details are in `DEPLOYMENT.md`.
 
 ---
 
@@ -600,6 +670,7 @@ CS348 Stage 3 – Web Novel Reading Tracker (Junyong Lee)
 
 GitHub: [repository URL]
 Video: [video link]
+Deployed app: https://35.208.69.28/  (login: cs348 / [password, shared privately]; available until Dec 23, 2026, 11:59 PM ET)
 
 Video timestamps:
 0:00 Introduction and application overview
@@ -608,11 +679,13 @@ Video timestamps:
 4:20 Transactions – transaction() helper, BEGIN IMMEDIATE in edit, locking-bug fix (before/after)
 6:15 Concurrency and isolation – WAL reader/writer demo, SERIALIZABLE isolation, report snapshot
 7:20 Limitation – stale form (last write wins)
-7:30 Testing (60 automated tests) and AI usage
-8:30 Summary
+7:30 Testing (72 automated tests) and AI usage
+8:30 Deployment (HTTPS, Google Cloud) and CSRF protection
+9:00 Summary
 
 Files to look at: app.py, database.py, schema.sql, migrate_stage3.py, tests/,
-README.md (Sections 5–8 for the Stage 3 requirements, Section 11 for AI usage).
+README.md (Sections 5–8 for the Stage 3 requirements, Section 11 for AI usage,
+Section 12 for CSRF and deployment), DEPLOYMENT.md.
 Run: pip install -r requirements.txt; python3 -m flask --app app run --port 5001;
 tests: python3 -m unittest discover -s tests -v
 ```

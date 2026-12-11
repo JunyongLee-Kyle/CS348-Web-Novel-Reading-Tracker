@@ -1,0 +1,58 @@
+Database: /var/lib/novel-tracker/novels.db
+Indexes on novels: idx_novels_genre_status_rating, idx_novels_rating, idx_novels_status
+
+== No filters
+   WHERE 1 = 1 ORDER BY n.title   params=[]
+   SCAN n
+   SEARCH g USING INTEGER PRIMARY KEY (rowid=?)
+   SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+   USE TEMP B-TREE FOR ORDER BY
+
+== Genre only
+   WHERE 1 = 1 AND n.genre_id = ? ORDER BY n.title   params=[1]
+   SEARCH g USING INTEGER PRIMARY KEY (rowid=?)
+   SEARCH n USING INDEX idx_novels_genre_status_rating (genre_id=?)
+   SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+   USE TEMP B-TREE FOR ORDER BY
+
+== Status only
+   WHERE 1 = 1 AND n.status_id = ? ORDER BY n.title   params=[2]
+   SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+   SEARCH n USING INDEX idx_novels_status (status_id=?)
+   SEARCH g USING INTEGER PRIMARY KEY (rowid=?)
+   USE TEMP B-TREE FOR ORDER BY
+
+== Rating range only
+   WHERE 1 = 1 AND n.rating >= ? AND n.rating <= ? ORDER BY n.title   params=[8.0, 10.0]
+   SEARCH n USING INDEX idx_novels_rating (rating>? AND rating<?)
+   SEARCH g USING INTEGER PRIMARY KEY (rowid=?)
+   SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+   USE TEMP B-TREE FOR ORDER BY
+
+== Genre + status
+   WHERE 1 = 1 AND n.genre_id = ? AND n.status_id = ? ORDER BY n.title   params=[1, 2]
+   SEARCH g USING INTEGER PRIMARY KEY (rowid=?)
+   SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+   SEARCH n USING INDEX idx_novels_genre_status_rating (genre_id=? AND status_id=?)
+   USE TEMP B-TREE FOR ORDER BY
+
+== Genre + rating
+   WHERE 1 = 1 AND n.genre_id = ? AND n.rating >= ? AND n.rating <= ? ORDER BY n.title   params=[1, 8.0, 10.0]
+   SEARCH g USING INTEGER PRIMARY KEY (rowid=?)
+   SEARCH n USING INDEX idx_novels_genre_status_rating (genre_id=?)
+   SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+   USE TEMP B-TREE FOR ORDER BY
+
+== Status + rating
+   WHERE 1 = 1 AND n.status_id = ? AND n.rating >= ? AND n.rating <= ? ORDER BY n.title   params=[2, 8.0, 10.0]
+   SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+   SEARCH n USING INDEX idx_novels_status (status_id=?)
+   SEARCH g USING INTEGER PRIMARY KEY (rowid=?)
+   USE TEMP B-TREE FOR ORDER BY
+
+== Genre + status + rating
+   WHERE 1 = 1 AND n.genre_id = ? AND n.status_id = ? AND n.rating >= ? AND n.rating <= ? ORDER BY n.title   params=[1, 2, 8.0, 10.0]
+   SEARCH g USING INTEGER PRIMARY KEY (rowid=?)
+   SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+   SEARCH n USING INDEX idx_novels_genre_status_rating (genre_id=? AND status_id=? AND rating>? AND rating<?)
+   USE TEMP B-TREE FOR ORDER BY

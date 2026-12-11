@@ -4,7 +4,9 @@ A small Flask + SQLite web application for keeping track of web novels:
 what you are reading, how far you are, and how you rated each one.
 Stage 3 adds **SQL injection protection, indexes, and transaction /
 concurrency handling** on top of the Stage 2 application, without changing
-its features or user interface.
+its features or user interface. For grading it is deployed on a Google
+Cloud VM at **<https://35.208.69.28/>** (HTTPS, password-protected; see
+[Section 12](#12-csrf-protection-and-deployment) and `DEPLOYMENT.md`).
 
 ---
 
@@ -21,8 +23,9 @@ its features or user interface.
 9. [Testing](#9-testing)
 10. [Known limitations](#10-known-limitations)
 11. [AI Usage](#11-ai-usage)
-12. [Project files](#12-project-files)
-13. [References](#13-references)
+12. [CSRF protection and deployment](#12-csrf-protection-and-deployment)
+13. [Project files](#13-project-files)
+14. [References](#14-references)
 
 ---
 
@@ -34,8 +37,11 @@ its features or user interface.
 | Web framework | Flask 3.1 (Jinja templates) |
 | Database | SQLite, through Python's built-in `sqlite3` module |
 | Tests | Python's built-in `unittest` (no extra test libraries) |
+| CSRF protection | Flask-WTF 1.3 (`CSRFProtect`) |
+| Deployment | Gunicorn 27 + Nginx + systemd on Ubuntu 26.04 (Google Cloud), Python 3.13.18 / SQLite 3.55.0 from Miniforge |
 
-The only third-party dependency is Flask (`requirements.txt`).
+The third-party dependencies are Flask and Flask-WTF (`requirements.txt`).
+Gunicorn is used only on the server (`DEPLOYMENT.md`).
 
 ---
 
@@ -564,14 +570,21 @@ between threads.
 python3 -m unittest discover -s tests -v
 ```
 
-**Actual result** (Python 3.13.12, SQLite 3.51.1, Flask 3.1.3; full output
-in `docs/test_results.txt`):
+**Actual result** (full output in `docs/test_results.txt`):
 
 ```
-Ran 60 tests in 1.431s
+Mac, project .venv (Python 3.13.18, SQLite 3.54.1, Flask 3.1.3, Flask-WTF 1.3.0):
+Ran 72 tests in 1.629s
+OK
 
+Server, as the service user (Python 3.13.18, SQLite 3.55.0):
+Ran 72 tests in 2.439s
 OK
 ```
+
+The first 60 tests are the Stage 3 suite from before deployment, and they
+still pass unchanged. Adding CSRF protection added 10 tests
+(`test_csrf.py`), and the backup script added 2 (`test_backup.py`).
 
 | File | Tests | Covers |
 |---|---|---|
@@ -579,6 +592,12 @@ OK
 | `test_sql_injection.py` | 13 | Injection payloads in every input; invalid numbers; blank filters; concatenation vs. binding; static audit of `app.py` |
 | `test_indexes.py` | 11 | Index columns and order; expected index for all 8 filter combinations; each index necessary; same results with or without indexes; migration idempotent, preserves every row, backs up, enables WAL; `init_db.py` |
 | `test_transactions.py` | 23 | **App tests (14):** exact BEGIN/COMMIT/ROLLBACK/close per route, the lock-bug regression, invalid edits leave the record unchanged, report snapshot, 503 under lock, waiting writer, stale-form behavior, connection settings, integrity checks. **SQLite demonstrations (9):** commit persists, rollback of the first statement, uncommitted and rolled-back data invisible, reader snapshot, writer timeout, 2×50 concurrent increments, DEFERRED-upgrade failure. |
+| `test_csrf.py` | 10 | Hidden token in every POST form (not in the GET report form); POST without a token, with a wrong token, or with another session's token → 400 and nothing changes; valid token allows add/edit/delete; GET needs no token; cookie flags; secret key read from a file, too-short key refused, random key in development |
+| `test_backup.py` | 2 | Backup includes changes still only in the WAL file; keeps only the newest N backups |
+
+The other test files run with CSRF checking turned off
+(`WTF_CSRF_ENABLED = False` in `tests/helpers.py`), so they test the
+database logic by itself. `test_csrf.py` turns it back on.
 
 How the tests were made trustworthy:
 
@@ -593,8 +612,9 @@ How the tests were made trustworthy:
   DEFERRED for edit). Each break made 2–3 tests fail.
 - **Fresh clone:** the repository was cloned into a new folder, `novels.db`
   was deleted, a new virtualenv was set up from `requirements.txt`,
-  `init_db.py` was run, and all 60 tests passed (Python 3.9.6, SQLite
-  3.51.0).
+  `init_db.py` was run, and all 60 tests in the suite at that time passed
+  (Python 3.9.6, SQLite 3.51.0). The deployment repeated this on the
+  server from a Git bundle: 72 tests passed (Section 12).
 - **Data preserved:** after all migrations, a hash of every value in all
   three tables matches the hash taken before Stage 3. `integrity_check` is
   `ok` and `foreign_key_check` finds nothing.
@@ -629,9 +649,12 @@ sqlite3 novels.db "PRAGMA journal_mode; PRAGMA integrity_check; PRAGMA foreign_k
   when *"two or more database connections … attempt to write or checkpoint
   at the same instant"*, and it *"could, in rare cases, lead to database
   corruption"* ([wal.html](https://www.sqlite.org/wal.html#the_wal_reset_bug)).
-  The SQLite used here comes with Python: **3.51.1**, which is affected.
-  Fix: run the app with a Python whose `sqlite3.sqlite_version` is 3.51.3
-  or later. Until then, keep backups.
+  The **deployed server uses SQLite 3.55.0** (Miniforge environment;
+  `DEPLOYMENT.md`), so it is not affected. On the development Mac, the
+  default `python3` (Miniconda base) still has **3.51.1**, which is
+  affected. The project's `.venv` (built from the `cs348_stage3` conda
+  environment) has 3.54.1. To be safe locally, run the app with a Python
+  whose `sqlite3.sqlite_version` is 3.51.3 or later, and keep backups.
 - **No ANALYZE statistics.** Index choices rely on SQLite's default
   estimates.
 - **Tiny dataset.** With 15 rows, the evidence for indexes is the query
@@ -641,12 +664,16 @@ sqlite3 novels.db "PRAGMA journal_mode; PRAGMA integrity_check; PRAGMA foreign_k
 - **Development server.** `--debug` and the built-in server are for local
   use only: *"Do not run the development server or debugger in a production
   environment"* ([Flask quickstart](https://flask.palletsprojects.com/en/stable/quickstart/#debug-mode)).
+  The deployed server uses Gunicorn behind Nginx instead (Section 12).
+- **Deployment limitations** (short-lived certificate that relies on
+  automatic renewal, one shared Basic Auth account, single VM) are listed
+  in `DEPLOYMENT.md` Section 8.
 - **Timing assertions.** Two tests check timings (a lock wait of at least
   0.15 s, and an immediate failure under 1 s). An extremely slow machine
   could make them flaky.
 - **Backups.** While the app runs, copy the database with
-  `sqlite3 novels.db ".backup copy.db"`, not by copying the file, because
-  recent changes may still be in `novels.db-wal`.
+  `sqlite3 novels.db ".backup copy.db"` or `scripts/backup_db.py`, not by
+  copying the file, because recent changes may still be in `novels.db-wal`.
 
 ---
 
@@ -694,18 +721,51 @@ approved each step before the next one started.
 - **Automated testing:** wrote the 60 `unittest` tests, the deliberate
   break checks, the fresh-clone check, and a real-HTTP rehearsal on a demo
   copy of the database.
-- **Documentation and demo:** wrote this README and `DEMO_GUIDE.md`;
-  checked technical claims against the official SQLite, Python, and Flask
-  documentation linked below.
-- **Git:** created the local repository and commits (no remote; nothing
-  pushed or deployed).
+- **Documentation and demo:** wrote this README, `DEMO_GUIDE.md`, and
+  `STUDY_GUIDE.md`; checked technical claims against the official SQLite,
+  Python, and Flask documentation linked below.
+- **Git:** created the local repository and commits; rewrote the history
+  to use the student's GitHub noreply address and remove local paths
+  (approved by the student). No remote has been added and nothing has been
+  pushed.
+- **CSRF protection** (requested by the student for the deployment): added
+  Flask-WTF `CSRFProtect`, hidden token fields in the three POST forms
+  (no visible change), the secret-key loading, cookie settings, and the
+  10 tests in `test_csrf.py`.
+- **Deployment assistance** (each phase approved by the student first):
+  - Installed the Google Cloud CLI on the Mac (Homebrew; approved). The
+    student signed in through the browser.
+  - Ran all VM commands over `gcloud compute ssh`:
+    - read-only inspection;
+    - 1 GB swap file;
+    - Miniforge (checksum-verified) and the `cs348_stage3` environment
+      with SQLite 3.55.0;
+    - service user, read-only code, data copy made with the backup API;
+    - Gunicorn/systemd units, Nginx, and the lego certificate client
+      (checksum-verified);
+    - Let's Encrypt IP certificate (staging test first) with a renewal
+      timer;
+    - Basic Auth;
+    - SSH hardening;
+    - daily backups (`scripts/backup_db.py`, 2 tests).
+  - Created one firewall rule (443, this VM only) and disabled the unused
+    RDP rule.
+  - Ran the end-to-end checks in `DEPLOYMENT.md` Section 4, including a
+    VM reboot.
+  - Wrote `DEPLOYMENT.md` (setup, verification, cleanup), the files in
+    `deploy/`, and `docs/deployment/`.
+  - Created no new billable resources. The VM and static IP were set up
+    by the student beforehand.
+  - Claude Code generated the Basic Auth password and the Flask secret
+    key **on the VM**. They are stored only there, in root-only files,
+    and are not in this repository.
 
 ### Student verification checklist (pending)
 
 | # | Verification | Status |
 |---|---|---|
 | 1 | Read and understood every change (`git log -p`), especially `database.py`, the edit route, and the report route | Pending |
-| 2 | Ran `python3 -m unittest discover -s tests -v` personally and saw 60 tests pass | Pending |
+| 2 | Ran `python3 -m unittest discover -s tests -v` personally and saw 72 tests pass | Pending |
 | 3 | Ran `python3 explain_report_queries.py` and compared it with `docs/eqp_before.txt` | Pending |
 | 4 | Checked in `sqlite3` that the 15 novels have the expected values | Pending |
 | 5 | Used the app in a browser: add, edit, delete, report filters, invalid input | Pending |
@@ -714,10 +774,69 @@ approved each step before the next one started.
 | 8 | Can explain parameter binding, the leftmost prefix rule, DEFERRED vs. IMMEDIATE, SERIALIZABLE isolation vs. WAL, and the stale-form limitation without notes | Pending |
 | 9 | Read the linked SQLite / Python / Flask documentation for the claims above | Pending |
 | 10 | Confirmed this AI Usage section is accurate and complete | Pending |
+| 11 | Opened <https://35.208.69.28/> from a different network (e.g. a phone on mobile data): no certificate warning, password required, add/edit/delete/report work | Pending |
+| 12 | Read `DEPLOYMENT.md` and the files in `deploy/`; can explain Nginx → Gunicorn → Flask → SQLite, why Basic Auth is HTTPS-only, and why the server uses SQLite 3.55.0 | Pending |
+| 13 | Checked CSRF protection: forms work in the browser, and a POST without a token is rejected (`curl -u cs348:<password> -X POST https://35.208.69.28/delete/999999` → 400 "Invalid or missing form token"; the ID does not exist, so nothing could be deleted even if the check failed) | Pending |
+| 14 | Checked the certificate expiry and renewal timer on the VM (`DEPLOYMENT.md` Section 5) at least once during the grading period | Pending |
+| 15 | Ran (or scheduled) the cleanup in `DEPLOYMENT.md` Section 7 after December 23, 2026, 11:59 PM ET, and confirmed in Billing that charges stopped | Pending |
 
 ---
 
-## 12. Project files
+## 12. CSRF protection and deployment
+
+### CSRF protection (Flask-WTF)
+
+The deployed site uses HTTP Basic Auth. Browsers send Basic Auth
+credentials automatically, even on a request that another website
+triggers (for example, a hidden form that posts to `/delete/3`). So a
+logged-in browser alone does not prove the user meant to make a change.
+
+- `CSRFProtect(app)` in `app.py` checks **every POST** (add, edit,
+  delete). Each request must carry a `csrf_token` that this site put into
+  its own form. Another website cannot read that token, so it cannot
+  build a valid request. A missing or wrong token returns **400** "Invalid
+  or missing form token…", and nothing is changed.
+- Each POST form has one hidden field:
+  `<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">`.
+  Nothing visible changed. The report form uses GET and changes nothing,
+  so it needs no token.
+- The token is tied to the session cookie, which is signed with
+  `SECRET_KEY`. On the server the key comes from a root-only file
+  (`NOVELS_SECRET_KEY_FILE`, passed in by systemd `LoadCredential`). It is
+  never in Git. Locally, a random key is generated each time the app
+  starts.
+- Over HTTPS, Flask-WTF also checks that the `Referer` is the same site.
+  Nginx therefore sends `Referrer-Policy: same-origin` (not
+  `no-referrer`).
+- Cookie: `HttpOnly`, `SameSite=Lax`, and `Secure` on the server
+  (`NOVELS_COOKIE_SECURE=1`).
+
+### Deployment (Google Cloud)
+
+| | |
+|---|---|
+| URL | <https://35.208.69.28/> (Let's Encrypt certificate for the IP address, so browsers trust it) |
+| Login | Basic Auth user `cs348`. The password is given to the TA privately. |
+| Stack | Nginx (HTTPS, Basic Auth) → Unix socket → Gunicorn (systemd, user `noveltracker`) → Flask → SQLite 3.55.0 in WAL mode |
+| Data | A backup-API copy of the 15 novels in `novels.db` (row-for-row identical) |
+| Available until | December 23, 2026, 11:59 PM Eastern |
+
+The Stage 3 behavior was re-checked on the server, over HTTPS:
+
+- Report filters use the indexes (same query plans).
+- A held write lock still lets reports load (WAL), and a conflicting save
+  returns 503 after the 5 s busy timeout.
+- Rejected input returns 400.
+- Data survives a service restart and a VM reboot.
+
+`DEPLOYMENT.md` has the exact commands, the security decisions, all
+verification results, maintenance commands, and the **cleanup procedure**
+(delete the VM and its disk, release the static IP, remove the firewall
+rule).
+
+---
+
+## 13. Project files
 
 ```
 app.py                      Flask routes, input parsing, report query builder, error handlers
@@ -727,18 +846,22 @@ init_db.py                  Create a NEW database from schema.sql (never overwri
 migrate_stage3.py           Upgrade an EXISTING database: backup, indexes, WAL, row check
 explain_report_queries.py   EXPLAIN QUERY PLAN for all report filter combinations (read-only)
 scripts/lock_bug_probe.py   Before/after check of the locking bug (throwaway database; --source to copy one)
-templates/                  Jinja templates (unchanged from Stage 2)
-tests/                      unittest test suite (60 tests)
+scripts/backup_db.py        Consistent backup with the SQLite backup API (daily on the server)
+templates/                  Jinja templates (Stage 2 look; hidden CSRF token added to POST forms)
+tests/                      unittest test suite (72 tests)
 docs/                       Captured query plans and test output
+docs/deployment/            Exact server package list, server query plans
+deploy/                     systemd units, Nginx configs, SSH hardening used on the server (no secrets)
 novels.db                   Application database (15 novels; Stage 3 migrated)
-requirements.txt            Flask
+requirements.txt            Flask, Flask-WTF
+DEPLOYMENT.md               Google Cloud deployment: commands, security, verification, cleanup
 DEMO_GUIDE.md               Script for the Stage 3 demo video
 STUDY_GUIDE.md              Concepts and code explained, with TA questions
 ```
 
 ---
 
-## 13. References
+## 14. References
 
 **SQLite**
 - Isolation: <https://www.sqlite.org/isolation.html>
@@ -769,3 +892,18 @@ STUDY_GUIDE.md              Concepts and code explained, with TA questions
 - Handling application errors: <https://flask.palletsprojects.com/en/stable/errorhandling/>
 - Testing (test client): <https://flask.palletsprojects.com/en/stable/testing/>
 - Using SQLite 3 with Flask: <https://flask.palletsprojects.com/en/stable/patterns/sqlite3/>
+- Deploying with Gunicorn: <https://flask.palletsprojects.com/en/stable/deploying/gunicorn/>
+- Behind Nginx: <https://flask.palletsprojects.com/en/stable/deploying/nginx/>
+- Werkzeug `ProxyFix`: <https://werkzeug.palletsprojects.com/en/stable/middleware/proxy_fix/>
+- Flask-WTF CSRF protection: <https://flask-wtf.readthedocs.io/en/latest/csrf/>
+
+**Deployment**
+- Let's Encrypt: 6-day and IP address certificates generally available: <https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability/>
+- Let's Encrypt profiles / rate limits: <https://letsencrypt.org/docs/profiles/>, <https://letsencrypt.org/docs/rate-limits/>
+- lego ACME client: <https://go-acme.github.io/lego/>
+- Nginx Basic Auth: <https://nginx.org/en/docs/http/ngx_http_auth_basic_module.html>
+- HTTP authentication (MDN): <https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Authentication>
+- HSTS and IP addresses: <https://www.rfc-editor.org/rfc/rfc6797#section-8.1>
+- Miniforge: <https://github.com/conda-forge/miniforge>
+- Ubuntu SQLite WAL-reset fix: <https://launchpad.net/bugs/2171337>
+- Google Cloud: SSH in browser <https://cloud.google.com/compute/docs/ssh-in-browser>, firewall rules <https://cloud.google.com/firewall/docs/firewalls>, deleting a VM <https://cloud.google.com/compute/docs/instances/deleting-instance>, static IPs <https://cloud.google.com/vpc/docs/reserve-static-external-ip-address>

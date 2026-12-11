@@ -1,5 +1,5 @@
-# Test run: python3 -m unittest discover -s tests -v
-# Date: 2026-12-10 20:27 EST  Python 3.13.12  SQLite 3.51.1  Flask 3.1.3
+# Local test run: python -m unittest discover -s tests -v   (project .venv)
+# Date: 2026-12-10 21:54 EST  Python 3.13.18  SQLite 3.54.1  Flask 3.1.3  Flask-WTF 1.3.0
 
 test_add_novel_persists_exact_values (test_app.CrudTests.test_add_novel_persists_exact_values) ... ok
 test_delete_missing_novel_changes_nothing (test_app.CrudTests.test_delete_missing_novel_changes_nothing) ... ok
@@ -14,6 +14,25 @@ test_dropdowns_come_from_database (test_app.DropdownTests.test_dropdowns_come_fr
 test_new_genre_appears_without_code_change (test_app.DropdownTests.test_new_genre_appears_without_code_change) ... ok
 test_filters_and_statistics_match_sql (test_app.ReportTests.test_filters_and_statistics_match_sql) ... ok
 test_selected_filters_are_kept_in_form (test_app.ReportTests.test_selected_filters_are_kept_in_form) ... ok
+test_backup_includes_uncheckpointed_wal_changes (test_backup.BackupScriptTests.test_backup_includes_uncheckpointed_wal_changes)
+A write that is still only in the WAL file is in the backup. ... ok
+test_keeps_only_newest_backups (test_backup.BackupScriptTests.test_keeps_only_newest_backups) ... ok
+test_forms_include_hidden_token (test_csrf.CsrfEnforcedTests.test_forms_include_hidden_token) ... ok
+test_get_requests_do_not_need_a_token (test_csrf.CsrfEnforcedTests.test_get_requests_do_not_need_a_token) ... ok
+test_post_without_token_is_rejected_and_changes_nothing (test_csrf.CsrfEnforcedTests.test_post_without_token_is_rejected_and_changes_nothing) ... [2026-12-10 21:54:34,140] WARNING in app: CSRF check failed: The CSRF token is missing.
+[2026-12-10 21:54:34,140] WARNING in app: CSRF check failed: The CSRF token is missing.
+[2026-12-10 21:54:34,140] WARNING in app: CSRF check failed: The CSRF token is missing.
+ok
+test_session_cookie_flags (test_csrf.CsrfEnforcedTests.test_session_cookie_flags) ... ok
+test_token_from_another_session_is_rejected (test_csrf.CsrfEnforcedTests.test_token_from_another_session_is_rejected)
+An attacker's own token does not work in the victim's session. ... [2026-12-10 21:54:34,146] WARNING in app: CSRF check failed: The CSRF tokens do not match.
+ok
+test_valid_token_allows_add_edit_delete (test_csrf.CsrfEnforcedTests.test_valid_token_allows_add_edit_delete) ... ok
+test_wrong_token_is_rejected (test_csrf.CsrfEnforcedTests.test_wrong_token_is_rejected) ... [2026-12-10 21:54:34,155] WARNING in app: CSRF check failed: The CSRF token is invalid.
+ok
+test_development_default_is_random_and_cookie_not_secure (test_csrf.SecretKeyConfigTests.test_development_default_is_random_and_cookie_not_secure) ... ok
+test_key_read_from_file (test_csrf.SecretKeyConfigTests.test_key_read_from_file) ... ok
+test_short_key_file_is_refused (test_csrf.SecretKeyConfigTests.test_short_key_file_is_refused) ... ok
 test_schema_and_migration_define_identical_indexes (test_indexes.IndexDefinitionTests.test_schema_and_migration_define_identical_indexes) ... ok
 test_schema_creates_expected_indexes_and_column_order (test_indexes.IndexDefinitionTests.test_schema_creates_expected_indexes_and_column_order) ... ok
 test_creates_fresh_database_and_refuses_to_overwrite (test_indexes.InitDbTests.test_creates_fresh_database_and_refuses_to_overwrite) ... ok
@@ -39,9 +58,9 @@ test_execute_never_receives_formatted_sql (test_sql_injection.StaticAuditTests.t
 test_add_stores_injection_strings_literally (test_sql_injection.TextFieldInjectionTests.test_add_stores_injection_strings_literally) ... ok
 test_apostrophes_in_real_titles_work (test_sql_injection.TextFieldInjectionTests.test_apostrophes_in_real_titles_work) ... ok
 test_edit_with_injection_changes_only_target_row (test_sql_injection.TextFieldInjectionTests.test_edit_with_injection_changes_only_target_row) ... ok
-test_reads_continue_while_writer_holds_lock_and_writes_get_503 (test_transactions.AppConcurrencyTests.test_reads_continue_while_writer_holds_lock_and_writes_get_503) ... [2026-12-10 20:27:07,302] WARNING in app: Database operational error: database is locked
-[2026-12-10 20:27:07,540] WARNING in app: Database operational error: database is locked
-[2026-12-10 20:27:07,771] WARNING in app: Database operational error: database is locked
+test_reads_continue_while_writer_holds_lock_and_writes_get_503 (test_transactions.AppConcurrencyTests.test_reads_continue_while_writer_holds_lock_and_writes_get_503) ... [2026-12-10 21:54:34,727] WARNING in app: Database operational error: database is locked
+[2026-12-10 21:54:34,957] WARNING in app: Database operational error: database is locked
+[2026-12-10 21:54:35,187] WARNING in app: Database operational error: database is locked
 ok
 test_report_uses_one_snapshot_while_another_user_commits (test_transactions.AppConcurrencyTests.test_report_uses_one_snapshot_while_another_user_commits)
 Another connection commits BETWEEN the report's SELECTs. ... ok
@@ -49,25 +68,25 @@ test_stale_form_last_write_wins_documented_limitation (test_transactions.AppConc
 BEGIN IMMEDIATE serializes the two writes but does NOT detect that ... ok
 test_waiting_edit_runs_after_other_writer_commits (test_transactions.AppConcurrencyTests.test_waiting_edit_runs_after_other_writer_commits)
 A second writer WAITS (busy timeout) and then proceeds: serialized. ... ok
-test_failed_write_does_not_block_next_write (test_transactions.AppFailedWriteTests.test_failed_write_does_not_block_next_write) ... [2026-12-10 20:27:07,804] WARNING in app: Integrity error: CHECK constraint failed: current_chapter <= total_chapters
+test_failed_write_does_not_block_next_write (test_transactions.AppFailedWriteTests.test_failed_write_does_not_block_next_write) ... [2026-12-10 21:54:35,231] WARNING in app: Integrity error: CHECK constraint failed: current_chapter <= total_chapters
 ok
-test_invalid_edit_returns_400_and_keeps_original_record (test_transactions.AppFailedWriteTests.test_invalid_edit_returns_400_and_keeps_original_record) ... [2026-12-10 20:27:07,809] WARNING in app: Integrity error: CHECK constraint failed: current_chapter <= total_chapters
-[2026-12-10 20:27:07,810] WARNING in app: Integrity error: CHECK constraint failed: rating BETWEEN 0 AND 10
-[2026-12-10 20:27:07,811] WARNING in app: Integrity error: CHECK constraint failed: total_chapters >= 0
-[2026-12-10 20:27:07,811] WARNING in app: Integrity error: FOREIGN KEY constraint failed
-[2026-12-10 20:27:07,812] WARNING in app: Integrity error: FOREIGN KEY constraint failed
+test_invalid_edit_returns_400_and_keeps_original_record (test_transactions.AppFailedWriteTests.test_invalid_edit_returns_400_and_keeps_original_record) ... [2026-12-10 21:54:35,238] WARNING in app: Integrity error: CHECK constraint failed: current_chapter <= total_chapters
+[2026-12-10 21:54:35,240] WARNING in app: Integrity error: CHECK constraint failed: rating BETWEEN 0 AND 10
+[2026-12-10 21:54:35,240] WARNING in app: Integrity error: CHECK constraint failed: total_chapters >= 0
+[2026-12-10 21:54:35,241] WARNING in app: Integrity error: FOREIGN KEY constraint failed
+[2026-12-10 21:54:35,242] WARNING in app: Integrity error: FOREIGN KEY constraint failed
 ok
 test_connection_settings (test_transactions.AppIntegrityTests.test_connection_settings) ... ok
-test_integrity_after_mixed_successful_and_failed_operations (test_transactions.AppIntegrityTests.test_integrity_after_mixed_successful_and_failed_operations) ... [2026-12-10 20:27:07,818] WARNING in app: Integrity error: FOREIGN KEY constraint failed
-[2026-12-10 20:27:07,819] WARNING in app: Integrity error: CHECK constraint failed: current_chapter <= total_chapters
+test_integrity_after_mixed_successful_and_failed_operations (test_transactions.AppIntegrityTests.test_integrity_after_mixed_successful_and_failed_operations) ... [2026-12-10 21:54:35,249] WARNING in app: Integrity error: FOREIGN KEY constraint failed
+[2026-12-10 21:54:35,250] WARNING in app: Integrity error: CHECK constraint failed: current_chapter <= total_chapters
 ok
 test_add_commits_on_success (test_transactions.AppTransactionBoundaryTests.test_add_commits_on_success) ... ok
-test_add_rolls_back_on_constraint_violation (test_transactions.AppTransactionBoundaryTests.test_add_rolls_back_on_constraint_violation) ... [2026-12-10 20:27:07,827] WARNING in app: Integrity error: CHECK constraint failed: current_chapter <= total_chapters
+test_add_rolls_back_on_constraint_violation (test_transactions.AppTransactionBoundaryTests.test_add_rolls_back_on_constraint_violation) ... [2026-12-10 21:54:35,259] WARNING in app: Integrity error: CHECK constraint failed: current_chapter <= total_chapters
 ok
 test_edit_missing_novel_has_no_update (test_transactions.AppTransactionBoundaryTests.test_edit_missing_novel_has_no_update) ... ok
 test_edit_uses_begin_immediate_for_read_then_write (test_transactions.AppTransactionBoundaryTests.test_edit_uses_begin_immediate_for_read_then_write) ... ok
-test_every_route_closes_its_connection (test_transactions.AppTransactionBoundaryTests.test_every_route_closes_its_connection) ... [2026-12-10 20:27:07,839] WARNING in app: Integrity error: CHECK constraint failed: rating BETWEEN 0 AND 10
-[2026-12-10 20:27:07,839] WARNING in app: Integrity error: FOREIGN KEY constraint failed
+test_every_route_closes_its_connection (test_transactions.AppTransactionBoundaryTests.test_every_route_closes_its_connection) ... [2026-12-10 21:54:35,270] WARNING in app: Integrity error: CHECK constraint failed: rating BETWEEN 0 AND 10
+[2026-12-10 21:54:35,270] WARNING in app: Integrity error: FOREIGN KEY constraint failed
 ok
 test_report_runs_all_selects_in_one_read_transaction (test_transactions.AppTransactionBoundaryTests.test_report_runs_all_selects_in_one_read_transaction) ... ok
 test_reader_keeps_snapshot_until_its_transaction_ends (test_transactions.SQLiteIsolationDemo.test_reader_keeps_snapshot_until_its_transaction_ends) ... ok
@@ -84,6 +103,14 @@ Why the edit route uses BEGIN IMMEDIATE instead of plain BEGIN. ... ok
 test_second_writer_times_out_while_first_holds_lock (test_transactions.SQLiteWriterConcurrencyDemo.test_second_writer_times_out_while_first_holds_lock) ... ok
 
 ----------------------------------------------------------------------
-Ran 60 tests in 1.431s
+Ran 72 tests in 1.629s
+
+OK
+
+
+# Server test run (Google Cloud VM, as the noveltracker service user, code in /opt/novel-tracker)
+# Date: 2026-12-10 21:54 EST  Python 3.13.18  SQLite 3.55.0  Flask 3.1.3  Flask-WTF 1.3.0
+----------------------------------------------------------------------
+Ran 72 tests in 2.439s
 
 OK

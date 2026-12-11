@@ -18,6 +18,7 @@ questions a TA might ask. All numbers come from real runs (see
 | 9 | Concurrent readers and writers | `database.py`, error handlers in `app.py` |
 | 10 | Stale forms and lost updates | `tests/test_transactions.py` |
 | 11 | How the tests verify all of this | `tests/` |
+| 12 | CSRF protection and the deployment | `app.py` (top), `DEPLOYMENT.md`, `deploy/` |
 
 ---
 
@@ -409,7 +410,8 @@ the current behavior: the final title is B's, and A's rating is lost.
 ## 11. How the automated tests verify this
 
 ```bash
-python3 -m unittest discover -s tests -v       # 60 tests, OK
+source .venv/bin/activate                      # the .venv has Flask-WTF
+python3 -m unittest discover -s tests -v       # 72 tests, OK
 ```
 
 - **Never the real database:** `tests/helpers.py` builds a fresh temporary
@@ -436,6 +438,55 @@ python3 -m unittest discover -s tests -v       # 60 tests, OK
 | `test_sql_injection.py` | 13 | Payloads, validation, binding demo, static audit |
 | `test_indexes.py` | 11 | Index columns, plan per filter, each index needed, same results, migration, `init_db` |
 | `test_transactions.py` | 23 | Transaction boundaries, rollback, lock-bug regression, snapshots, writer waits and 503, stale forms, integrity |
+| `test_csrf.py` | 10 | Token in POST forms, missing/wrong/foreign token → 400 with no change, valid token works, cookie flags, secret-key loading |
+| `test_backup.py` | 2 | Backup includes WAL-only changes; retention |
+
+---
+
+## 12. CSRF protection and the deployment
+
+**CSRF (cross-site request forgery):**
+- *The risk:* another website makes your browser send a POST to this app,
+  for example to `/delete/3`. With HTTP Basic Auth, the browser adds the
+  password automatically, so the server cannot tell the request was
+  forged.
+- *The defense* (Flask-WTF `CSRFProtect`, `app.py`): each POST form has a
+  hidden random `csrf_token`. The token is tied to the user's signed
+  session cookie. A POST without the right token gets **400**, before the
+  route runs, so the database is never touched.
+- *Why another site can't get the token:* the same-origin policy stops
+  other sites from reading this site's pages.
+- *What needs a token:* POST only (add, edit, delete). GET requests,
+  including the report, never change data.
+
+**The deployment (`DEPLOYMENT.md`):**
+
+```
+Browser ─HTTPS─▶ Nginx (TLS, Basic Auth) ─Unix socket─▶ Gunicorn ─▶ Flask ─▶ SQLite 3.55.0 (WAL)
+```
+
+- **Why Gunicorn and not `flask run`:** the built-in server is for
+  development only. Gunicorn runs 2 worker processes, so several requests
+  can be handled at once.
+- **Why WAL still matters on the server:** each worker opens its own
+  connection, which is exactly the multi-connection case from topics 8–9.
+  The live test on the server gave the same results as locally: reads
+  during a held write lock return 200 in 0.13 s, and the save returns 503
+  after 5 s.
+- **Why SQLite 3.55.0:** WAL with several connections is exactly the case
+  where the WAL-reset bug (versions up to 3.51.2) can happen. The server
+  uses a separate Miniforge Python so it gets a fixed SQLite without
+  touching Ubuntu's own Python.
+- **Why the password is safe:** Basic Auth is only configured on port 443
+  (HTTPS). Port 80 only redirects, so the password never travels
+  unencrypted.
+
+**TA question: "What happens if the certificate expires?"**
+- It lasts 6 days, and a systemd timer renews it automatically about
+  halfway through. I tested a forced renewal: Nginx reloaded and served
+  the new certificate.
+- If renewal kept failing, browsers would show a warning after expiry.
+  The renewal log is in `journalctl -u lego-renew`.
 
 ---
 
@@ -454,3 +505,5 @@ Answer these out loud, without notes:
 9. What does a reader see while another user's change is uncommitted?
    And after the commit?
 10. Why doesn't BEGIN IMMEDIATE prevent the stale-form lost update?
+11. Why does Basic Auth make CSRF protection necessary, and why can't
+    another site get the token?
