@@ -1,0 +1,89 @@
+# Test run: python3 -m unittest discover -s tests -v
+# Date: 2026-12-10 20:27 EST  Python 3.13.12  SQLite 3.51.1  Flask 3.1.3
+
+test_add_novel_persists_exact_values (test_app.CrudTests.test_add_novel_persists_exact_values) ... ok
+test_delete_missing_novel_changes_nothing (test_app.CrudTests.test_delete_missing_novel_changes_nothing) ... ok
+test_delete_novel (test_app.CrudTests.test_delete_novel) ... ok
+test_edit_form_shows_current_values (test_app.CrudTests.test_edit_form_shows_current_values) ... ok
+test_edit_novel_updates_only_that_novel (test_app.CrudTests.test_edit_novel_updates_only_that_novel) ... ok
+test_index_lists_every_novel (test_app.CrudTests.test_index_lists_every_novel) ... ok
+test_missing_novel_returns_404 (test_app.CrudTests.test_missing_novel_returns_404) ... ok
+test_default_is_novels_db (test_app.DatabasePathConfigTests.test_default_is_novels_db) ... ok
+test_env_var_overrides_path (test_app.DatabasePathConfigTests.test_env_var_overrides_path) ... ok
+test_dropdowns_come_from_database (test_app.DropdownTests.test_dropdowns_come_from_database) ... ok
+test_new_genre_appears_without_code_change (test_app.DropdownTests.test_new_genre_appears_without_code_change) ... ok
+test_filters_and_statistics_match_sql (test_app.ReportTests.test_filters_and_statistics_match_sql) ... ok
+test_selected_filters_are_kept_in_form (test_app.ReportTests.test_selected_filters_are_kept_in_form) ... ok
+test_schema_and_migration_define_identical_indexes (test_indexes.IndexDefinitionTests.test_schema_and_migration_define_identical_indexes) ... ok
+test_schema_creates_expected_indexes_and_column_order (test_indexes.IndexDefinitionTests.test_schema_creates_expected_indexes_and_column_order) ... ok
+test_creates_fresh_database_and_refuses_to_overwrite (test_indexes.InitDbTests.test_creates_fresh_database_and_refuses_to_overwrite) ... ok
+test_migration_adds_indexes_and_preserves_every_row (test_indexes.MigrationTests.test_migration_adds_indexes_and_preserves_every_row) ... ok
+test_migration_is_idempotent (test_indexes.MigrationTests.test_migration_is_idempotent) ... ok
+test_migration_refuses_missing_database (test_indexes.MigrationTests.test_migration_refuses_missing_database) ... ok
+test_each_filter_combination_uses_expected_index (test_indexes.QueryPlanTests.test_each_filter_combination_uses_expected_index) ... ok
+test_each_index_is_needed_for_some_combination (test_indexes.QueryPlanTests.test_each_index_is_needed_for_some_combination)
+Dropping any one index makes at least one combination scan. ... ok
+test_full_composite_search_for_all_three_filters (test_indexes.QueryPlanTests.test_full_composite_search_for_all_three_filters) ... ok
+test_indexes_do_not_change_report_results (test_indexes.QueryPlanTests.test_indexes_do_not_change_report_results) ... ok
+test_order_by_title_still_needs_a_sort (test_indexes.QueryPlanTests.test_order_by_title_still_needs_a_sort) ... ok
+test_blank_rating_still_allowed (test_sql_injection.FormValidationTests.test_blank_rating_still_allowed) ... ok
+test_non_numeric_fields_rejected (test_sql_injection.FormValidationTests.test_non_numeric_fields_rejected) ... ok
+test_concatenation_is_vulnerable_but_binding_is_not (test_sql_injection.ParameterBindingDemo.test_concatenation_is_vulnerable_but_binding_is_not) ... ok
+test_blank_filters_mean_no_filter (test_sql_injection.ReportFilterInjectionTests.test_blank_filters_mean_no_filter) ... ok
+test_injection_in_filters_is_rejected (test_sql_injection.ReportFilterInjectionTests.test_injection_in_filters_is_rejected) ... ok
+test_invalid_numeric_filters_are_rejected (test_sql_injection.ReportFilterInjectionTests.test_invalid_numeric_filters_are_rejected) ... ok
+test_valid_filters_still_work (test_sql_injection.ReportFilterInjectionTests.test_valid_filters_still_work) ... ok
+test_non_integer_ids_do_not_reach_sql (test_sql_injection.RouteParameterTests.test_non_integer_ids_do_not_reach_sql) ... ok
+test_dynamic_report_query_appends_only_constants (test_sql_injection.StaticAuditTests.test_dynamic_report_query_appends_only_constants) ... ok
+test_execute_never_receives_formatted_sql (test_sql_injection.StaticAuditTests.test_execute_never_receives_formatted_sql) ... ok
+test_add_stores_injection_strings_literally (test_sql_injection.TextFieldInjectionTests.test_add_stores_injection_strings_literally) ... ok
+test_apostrophes_in_real_titles_work (test_sql_injection.TextFieldInjectionTests.test_apostrophes_in_real_titles_work) ... ok
+test_edit_with_injection_changes_only_target_row (test_sql_injection.TextFieldInjectionTests.test_edit_with_injection_changes_only_target_row) ... ok
+test_reads_continue_while_writer_holds_lock_and_writes_get_503 (test_transactions.AppConcurrencyTests.test_reads_continue_while_writer_holds_lock_and_writes_get_503) ... [2026-12-10 20:27:07,302] WARNING in app: Database operational error: database is locked
+[2026-12-10 20:27:07,540] WARNING in app: Database operational error: database is locked
+[2026-12-10 20:27:07,771] WARNING in app: Database operational error: database is locked
+ok
+test_report_uses_one_snapshot_while_another_user_commits (test_transactions.AppConcurrencyTests.test_report_uses_one_snapshot_while_another_user_commits)
+Another connection commits BETWEEN the report's SELECTs. ... ok
+test_stale_form_last_write_wins_documented_limitation (test_transactions.AppConcurrencyTests.test_stale_form_last_write_wins_documented_limitation)
+BEGIN IMMEDIATE serializes the two writes but does NOT detect that ... ok
+test_waiting_edit_runs_after_other_writer_commits (test_transactions.AppConcurrencyTests.test_waiting_edit_runs_after_other_writer_commits)
+A second writer WAITS (busy timeout) and then proceeds: serialized. ... ok
+test_failed_write_does_not_block_next_write (test_transactions.AppFailedWriteTests.test_failed_write_does_not_block_next_write) ... [2026-12-10 20:27:07,804] WARNING in app: Integrity error: CHECK constraint failed: current_chapter <= total_chapters
+ok
+test_invalid_edit_returns_400_and_keeps_original_record (test_transactions.AppFailedWriteTests.test_invalid_edit_returns_400_and_keeps_original_record) ... [2026-12-10 20:27:07,809] WARNING in app: Integrity error: CHECK constraint failed: current_chapter <= total_chapters
+[2026-12-10 20:27:07,810] WARNING in app: Integrity error: CHECK constraint failed: rating BETWEEN 0 AND 10
+[2026-12-10 20:27:07,811] WARNING in app: Integrity error: CHECK constraint failed: total_chapters >= 0
+[2026-12-10 20:27:07,811] WARNING in app: Integrity error: FOREIGN KEY constraint failed
+[2026-12-10 20:27:07,812] WARNING in app: Integrity error: FOREIGN KEY constraint failed
+ok
+test_connection_settings (test_transactions.AppIntegrityTests.test_connection_settings) ... ok
+test_integrity_after_mixed_successful_and_failed_operations (test_transactions.AppIntegrityTests.test_integrity_after_mixed_successful_and_failed_operations) ... [2026-12-10 20:27:07,818] WARNING in app: Integrity error: FOREIGN KEY constraint failed
+[2026-12-10 20:27:07,819] WARNING in app: Integrity error: CHECK constraint failed: current_chapter <= total_chapters
+ok
+test_add_commits_on_success (test_transactions.AppTransactionBoundaryTests.test_add_commits_on_success) ... ok
+test_add_rolls_back_on_constraint_violation (test_transactions.AppTransactionBoundaryTests.test_add_rolls_back_on_constraint_violation) ... [2026-12-10 20:27:07,827] WARNING in app: Integrity error: CHECK constraint failed: current_chapter <= total_chapters
+ok
+test_edit_missing_novel_has_no_update (test_transactions.AppTransactionBoundaryTests.test_edit_missing_novel_has_no_update) ... ok
+test_edit_uses_begin_immediate_for_read_then_write (test_transactions.AppTransactionBoundaryTests.test_edit_uses_begin_immediate_for_read_then_write) ... ok
+test_every_route_closes_its_connection (test_transactions.AppTransactionBoundaryTests.test_every_route_closes_its_connection) ... [2026-12-10 20:27:07,839] WARNING in app: Integrity error: CHECK constraint failed: rating BETWEEN 0 AND 10
+[2026-12-10 20:27:07,839] WARNING in app: Integrity error: FOREIGN KEY constraint failed
+ok
+test_report_runs_all_selects_in_one_read_transaction (test_transactions.AppTransactionBoundaryTests.test_report_runs_all_selects_in_one_read_transaction) ... ok
+test_reader_keeps_snapshot_until_its_transaction_ends (test_transactions.SQLiteIsolationDemo.test_reader_keeps_snapshot_until_its_transaction_ends) ... ok
+test_rolled_back_changes_are_never_visible (test_transactions.SQLiteIsolationDemo.test_rolled_back_changes_are_never_visible) ... ok
+test_uncommitted_changes_are_invisible_to_other_connections (test_transactions.SQLiteIsolationDemo.test_uncommitted_changes_are_invisible_to_other_connections) ... ok
+test_committed_transaction_persists (test_transactions.SQLiteTransactionDemo.test_committed_transaction_persists) ... ok
+test_first_statement_undone_when_second_fails (test_transactions.SQLiteTransactionDemo.test_first_statement_undone_when_second_fails)
+Uses the app's transaction() helper. Statement 1 succeeds, statement ... ok
+test_transaction_rejects_unknown_mode (test_transactions.SQLiteTransactionDemo.test_transaction_rejects_unknown_mode) ... ok
+test_concurrent_read_modify_write_with_begin_immediate_loses_nothing (test_transactions.SQLiteWriterConcurrencyDemo.test_concurrent_read_modify_write_with_begin_immediate_loses_nothing)
+Two threads each add 1 to the same counter 50 times. ... ok
+test_deferred_read_then_write_fails_if_another_writer_committed (test_transactions.SQLiteWriterConcurrencyDemo.test_deferred_read_then_write_fails_if_another_writer_committed)
+Why the edit route uses BEGIN IMMEDIATE instead of plain BEGIN. ... ok
+test_second_writer_times_out_while_first_holds_lock (test_transactions.SQLiteWriterConcurrencyDemo.test_second_writer_times_out_while_first_holds_lock) ... ok
+
+----------------------------------------------------------------------
+Ran 60 tests in 1.431s
+
+OK
