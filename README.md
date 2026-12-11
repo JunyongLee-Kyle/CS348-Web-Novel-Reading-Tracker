@@ -479,7 +479,7 @@ so its open transaction kept holding the write lock.
 `scripts/lock_bug_probe.py` runs the same requests against the old and new
 code, each on a temporary database:
 
-| | Before (commit `4fe33ec`) | After |
+| | Before (tag `before-step3`: the code before the transaction changes) | After |
 |---|---|---|
 | Invalid write (current 99 > total 10) | HTTP 500 | HTTP 400 |
 | Write lock right afterwards | **held** (`database is locked`) | free |

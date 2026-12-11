@@ -39,7 +39,7 @@ Expected: `* Running on http://127.0.0.1:5001`.
 
 ```bash
 cd <your project folder>
-git worktree add /tmp/before_step3 4fe33ec   # old code, for the bug demo
+git worktree add /tmp/before_step3 before-step3   # old code (tag), for the bug demo
 clear
 ```
 

@@ -11,7 +11,7 @@ the real one:
   * without --source: a new database built from the project's schema.sql.
 
 Usage (demo):
-    git worktree add /tmp/before_step3 4fe33ec          # code before Step 3
+    git worktree add /tmp/before_step3 before-step3     # code before Step 3 (tag)
     python3 scripts/lock_bug_probe.py /tmp/before_step3 --source demo_novels.db
     python3 scripts/lock_bug_probe.py . --source demo_novels.db
     git worktree remove /tmp/before_step3
