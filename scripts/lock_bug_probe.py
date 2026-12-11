@@ -4,22 +4,32 @@ Bug (found in Step 1): a write that violated a CHECK constraint returned
 HTTP 500 and left its transaction open, so the NEXT write waited for the
 busy timeout and failed with "database is locked".
 
-This script never touches novels.db: it builds a temporary database from
-the given project's schema.sql and sends requests through Flask's test client.
+The requests run against a THROWAWAY temporary database, never against
+the real one:
+  * with --source DB: a copy of DB made with SQLite's backup API
+    (DB itself is only read, never written);
+  * without --source: a new database built from the project's schema.sql.
 
-Usage:
-    python3 scripts/lock_bug_probe.py .                 # current code (fixed)
+Usage (demo):
     git worktree add /tmp/before_step3 4fe33ec          # code before Step 3
-    python3 scripts/lock_bug_probe.py /tmp/before_step3 # shows the bug
+    python3 scripts/lock_bug_probe.py /tmp/before_step3 --source demo_novels.db
+    python3 scripts/lock_bug_probe.py . --source demo_novels.db
     git worktree remove /tmp/before_step3
 """
+import argparse
 import sqlite3
 import sys
 import tempfile
 import time
 from pathlib import Path
 
-project = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
+parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+parser.add_argument("project", nargs="?", default=".",
+                    help="project folder whose app.py to test (default: .)")
+parser.add_argument("--source", help="database to copy for the test (read-only)")
+args = parser.parse_args()
+
+project = Path(args.project).resolve()
 sys.path.insert(0, str(project))
 
 import database  # noqa: E402  (from the project given above)
@@ -27,7 +37,15 @@ import database  # noqa: E402  (from the project given above)
 tmpdir = tempfile.TemporaryDirectory()
 db = Path(tmpdir.name) / "probe.db"
 conn = sqlite3.connect(db)
-conn.executescript((project / "schema.sql").read_text())
+if args.source:
+    source_path = Path(args.source).resolve()
+    if not source_path.exists():
+        sys.exit(f"--source {source_path} does not exist")
+    source = sqlite3.connect(f"file:{source_path}?mode=ro", uri=True)
+    source.backup(conn)  # copy into the temporary database
+    source.close()
+else:
+    conn.executescript((project / "schema.sql").read_text())
 conn.close()
 database.DATABASE = db
 
@@ -54,6 +72,8 @@ def lock_state():
 
 
 print(f"Project: {project}")
+print(f"Database: temporary copy of {args.source}" if args.source
+      else "Database: temporary database built from schema.sql")
 r = client.post("/add", data=dict(form, current_chapter="99"))
 print(f"1. Invalid write (current 99 > total 10): HTTP {r.status_code}")
 print(f"2. Write lock right after the failed write: {lock_state()}")

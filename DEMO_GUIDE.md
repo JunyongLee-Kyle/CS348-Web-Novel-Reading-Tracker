@@ -3,9 +3,17 @@
 This guide gives the exact order, timestamps, what to show, commands to run,
 the expected output (taken from real runs), and a speaking script.
 
-**Safety rule:** everything that changes data runs on **`demo_novels.db`**,
-a copy made with SQLite's backup API. Your real `novels.db` (15 novels) is
-only read, never changed.
+**Safety rule:** every demonstration uses the demo database
+**`demo_novels.db`**, a copy made with SQLite's backup API. Your real
+`novels.db` (15 novels) is only read twice: to make the copy before
+recording, and for the final check after cleanup.
+
+| Demo step | Database it uses |
+|---|---|
+| Browser (app), injection demo, WAL lock demo | `demo_novels.db` (`NOVELS_DB=demo_novels.db`, `sqlite3 demo_novels.db`) |
+| `explain_report_queries.py` | `demo_novels.db`, opened read-only |
+| `scripts/lock_bug_probe.py` (old and new code) | a throwaway temporary copy of `demo_novels.db` (`--source`); the demo file itself is only read |
+| `unittest` runs | their own temporary databases built from `schema.sql` |
 
 ---
 
@@ -196,7 +204,7 @@ OK
 
 ```bash
 grep -A6 "Genre + status + rating" docs/eqp_before.txt
-python3 explain_report_queries.py | grep -E "^== |SEARCH n|SCAN n"
+python3 explain_report_queries.py demo_novels.db | grep -E "^== |SEARCH n|SCAN n"
 ```
 
 **Expected:** before, the novels table is scanned:
@@ -292,20 +300,22 @@ After (actual output):
 **Terminal 2:**
 
 ```bash
-python3 scripts/lock_bug_probe.py /tmp/before_step3
-python3 scripts/lock_bug_probe.py .
+python3 scripts/lock_bug_probe.py /tmp/before_step3 --source demo_novels.db
+python3 scripts/lock_bug_probe.py . --source demo_novels.db
 ```
 
 **Expected** (the first command takes about 5 seconds):
 
 ```
 Project: /tmp/before_step3
+Database: temporary copy of demo_novels.db
 1. Invalid write (current 99 > total 10): HTTP 500
 2. Write lock right after the failed write: HELD by another connection (database is locked)
-3. Next VALID write: HTTP 500 after 5.43s           <- about 5 s; exact value varies
+3. Next VALID write: HTTP 500 after 5.20s           <- about 5 s; exact value varies
 4. Valid row saved: 0
 
 Project: <your project folder>
+Database: temporary copy of demo_novels.db
 1. Invalid write (current 99 > total 10): HTTP 400
 2. Write lock right after the failed write: FREE
 3. Next VALID write: HTTP 302 after 0.00s
@@ -317,7 +327,7 @@ Project: <your project folder>
 > exception skipped commit and close. The open transaction kept holding
 > the write lock, so the next valid save waited five seconds and failed.
 > This script runs the same requests on the old code and the new code,
-> each on a temporary database. Now the bad save returns a 400, it's
+> each on a throwaway copy of my demo database. Now the bad save returns a 400, it's
 > rolled back, and the next save works right away."
 
 ### 4d. WAL: a reader and a writer at the same time (6:15–7:00)

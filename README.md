@@ -726,13 +726,14 @@ schema.sql                  Tables, constraints, indexes, WAL mode, sample data
 init_db.py                  Create a NEW database from schema.sql (never overwrites)
 migrate_stage3.py           Upgrade an EXISTING database: backup, indexes, WAL, row check
 explain_report_queries.py   EXPLAIN QUERY PLAN for all report filter combinations (read-only)
-scripts/lock_bug_probe.py   Before/after check of the locking bug (temporary database)
+scripts/lock_bug_probe.py   Before/after check of the locking bug (throwaway database; --source to copy one)
 templates/                  Jinja templates (unchanged from Stage 2)
 tests/                      unittest test suite (60 tests)
 docs/                       Captured query plans and test output
 novels.db                   Application database (15 novels; Stage 3 migrated)
 requirements.txt            Flask
 DEMO_GUIDE.md               Script for the Stage 3 demo video
+STUDY_GUIDE.md              Concepts and code explained, with TA questions
 ```
 
 ---
