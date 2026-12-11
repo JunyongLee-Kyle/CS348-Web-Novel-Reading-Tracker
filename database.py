@@ -1,9 +1,15 @@
 
+import os
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
-DATABASE = Path(__file__).resolve().parent / "novels.db"
+# Default: novels.db next to this file. Set NOVELS_DB to use another
+# database file (e.g. a demo copy) without touching the real data:
+#     NOVELS_DB=demo_novels.db python3 app.py
+DATABASE = Path(
+    os.environ.get("NOVELS_DB") or Path(__file__).resolve().parent / "novels.db"
+)
 
 # How long a connection waits for another connection's write lock
 # before giving up with "database is locked" (sqlite3.OperationalError).

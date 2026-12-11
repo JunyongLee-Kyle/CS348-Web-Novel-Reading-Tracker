@@ -161,5 +161,33 @@ class DropdownTests(AppTestCase):
                 self.assertIn("Horror", self.options(html, "genre_id"))
 
 
+class DatabasePathConfigTests(unittest.TestCase):
+    """NOVELS_DB lets the demo use a copy instead of novels.db."""
+
+    def database_path(self, env_value):
+        import os
+        import subprocess
+        import sys
+
+        from helpers import PROJECT_ROOT
+
+        env = dict(os.environ)
+        env.pop("NOVELS_DB", None)
+        if env_value is not None:
+            env["NOVELS_DB"] = env_value
+        out = subprocess.run(
+            [sys.executable, "-c", "import database; print(database.DATABASE)"],
+            cwd=PROJECT_ROOT, env=env, capture_output=True, text=True, check=True,
+        )
+        return out.stdout.strip()
+
+    def test_default_is_novels_db(self):
+        self.assertTrue(self.database_path(None).endswith("novels.db"))
+        self.assertTrue(self.database_path("").endswith("novels.db"))
+
+    def test_env_var_overrides_path(self):
+        self.assertEqual(self.database_path("demo_novels.db"), "demo_novels.db")
+
+
 if __name__ == "__main__":
     unittest.main()
