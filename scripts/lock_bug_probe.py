@@ -52,6 +52,7 @@ database.DATABASE = db
 from app import app  # noqa: E402
 
 app.config["TESTING"] = False   # handle errors like the real server does
+app.config["WTF_CSRF_ENABLED"] = False  # this probe tests database behavior, not CSRF
 app.logger.disabled = True      # keep the output short
 client = app.test_client()
 

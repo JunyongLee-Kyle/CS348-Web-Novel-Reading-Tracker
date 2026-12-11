@@ -1,12 +1,55 @@
 import math
+import os
+import secrets
 import sqlite3
 from contextlib import closing
+from pathlib import Path
 
 from flask import Flask, render_template, request, redirect, url_for
+from flask_wtf.csrf import CSRFError, CSRFProtect
+from werkzeug.middleware.proxy_fix import ProxyFix
+
 from database import get_db_connection, transaction
 
 
+def load_secret_key():
+    """Secret key for signing the session cookie that holds the CSRF token.
+
+    Production: NOVELS_SECRET_KEY_FILE points to a file outside Git with
+    restricted permissions (all Gunicorn workers must share the same key).
+    Local development: if it is not set, a random key is generated for this
+    process only (tokens stop working after a restart, which is harmless).
+    """
+    key_file = os.environ.get("NOVELS_SECRET_KEY_FILE")
+    if key_file:
+        key = Path(key_file).read_text().strip()
+        if len(key) < 32:
+            raise RuntimeError("secret key in NOVELS_SECRET_KEY_FILE is too short")
+        return key
+    return secrets.token_hex(32)
+
+
 app = Flask(__name__)
+app.config["SECRET_KEY"] = load_secret_key()
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+# Over HTTPS (production), only send the session cookie over HTTPS.
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("NOVELS_COOKIE_SECURE") == "1"
+
+# CSRF protection (Flask-WTF): every POST must carry a valid csrf_token
+# from a form this site rendered. Protects add, edit, and delete.
+csrf = CSRFProtect(app)
+
+# Behind Nginx (production): trust its X-Forwarded-* headers so Flask
+# knows the original request used HTTPS and the public host name.
+if os.environ.get("NOVELS_BEHIND_PROXY") == "1":
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+
+@app.errorhandler(CSRFError)
+def handle_csrf_error(error):
+    app.logger.warning("CSRF check failed: %s", error.description)
+    return "Invalid or missing form token. Please reload the page and try again.", 400
 
 
 def parse_finite_float(value):

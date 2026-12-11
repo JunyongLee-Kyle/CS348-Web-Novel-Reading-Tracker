@@ -37,6 +37,10 @@ class AppTestCase(unittest.TestCase):
         assert database.DATABASE != PRODUCTION_DB
 
         app.config["TESTING"] = True  # let unexpected exceptions fail the test
+        # The functional tests post forms directly, so CSRF checking is off
+        # here; tests/test_csrf.py turns it ON and tests the protection.
+        app.config["WTF_CSRF_ENABLED"] = False
+        self.addCleanup(app.config.__setitem__, "WTF_CSRF_ENABLED", True)
         self.client = app.test_client()
 
     def tearDown(self):

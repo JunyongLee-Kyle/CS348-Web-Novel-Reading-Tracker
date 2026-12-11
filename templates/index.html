@@ -76,6 +76,7 @@
                     style="display:inline;"
                     onsubmit="return confirm('Delete this novel?');"
                 >
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit">Delete</button>
                 </form>
             </td>
