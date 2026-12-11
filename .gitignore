@@ -20,3 +20,6 @@ backups/
 
 # Demo copies of the database (see DEMO_GUIDE.md)
 demo_*.db
+
+# Claude Code personal project settings (not for publication)
+.claude/settings.local.json
