@@ -21,5 +21,10 @@ backups/
 # Demo copies of the database (see DEMO_GUIDE.md)
 demo_*.db
 
+# Deployment transfer files and server database copies (see DEPLOYMENT.md)
+*.bundle
+deploy-copy.db
+final_server_copy.db
+
 # Claude Code personal project settings (not for publication)
 .claude/settings.local.json

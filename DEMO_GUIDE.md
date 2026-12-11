@@ -308,7 +308,7 @@ After (actual output):
 > update it. Here I use BEGIN IMMEDIATE instead of the default DEFERRED.
 > With DEFERRED, the transaction reads first and gets a snapshot. If
 > another user commits before my UPDATE, SQLite can't upgrade my old
-> snapshot to a write. I tested it: it fails with 'database is locked'
+> snapshot to a write. A test in my suite shows it fails with 'database is locked'
 > immediately, even with a three-second timeout. BEGIN IMMEDIATE takes the
 > write lock up front, so nobody can change the row between my check and my
 > update, and a second writer waits instead of failing halfway through."
@@ -452,7 +452,7 @@ OK
 > change as a git commit, and I ran the tests and the demos myself."
 
 **Note:** only say the last sentence if it's true by the time you record.
-Update it to match exactly what you verified (see the checklist in README
+Update it to match exactly what you verified (see "Student verification" in README
 Section 11).
 
 ---
@@ -584,8 +584,8 @@ IMMEDIATE.
 **Q11. Why use BEGIN IMMEDIATE for edit but DEFERRED for add?**
 Add is a single INSERT. There's no earlier read that could become out of
 date, so DEFERRED is fine. Edit reads and then writes. With DEFERRED, the
-write fails immediately if someone else committed after my read. I tested
-this. IMMEDIATE avoids that failure.
+write fails immediately if someone else committed after my read. A test
+in `test_transactions.py` shows this. IMMEDIATE avoids that failure.
 
 **Q12. Does BEGIN IMMEDIATE prevent lost updates?**
 It prevents lost updates *inside* a transaction, like my concurrent
@@ -619,7 +619,7 @@ bug, because closing a connection also rolls back an open transaction.
 But both together make the intent explicit.
 
 **Q17. How do you know your existing data wasn't changed?**
-Before Stage 3, I saved a hash of every value in all three tables. The
+Before Stage 3, a hash was saved of every value in all three tables. The
 migration compares every row before committing. After all migrations, the
 hash still matches. The tests use only temporary databases.
 
@@ -628,7 +628,7 @@ The SQLite docs say versions 3.7.0 through 3.51.2 may have it. It needs
 two connections writing or checkpointing at the same instant, and it's
 rare.
 - **Deployed server:** not affected. It runs Python from a Miniforge
-  environment with SQLite 3.55.0, which I checked with
+  environment with SQLite 3.55.0, which was checked with
   `sqlite3.sqlite_version` in the Python that actually serves requests.
 - **My Mac:** the default Python still has 3.51.1, which is affected. My
   project's `.venv` has 3.54.1.

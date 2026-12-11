@@ -75,8 +75,8 @@ Stage 3 additions to the schema (`schema.sql`):
 ## 3. Installation and running
 
 ```bash
-git clone <repository-url>
-cd <repository-folder>
+git clone https://github.com/JunyongLee-Kyle/CS348-Web-Novel-Reading-Tracker.git
+cd CS348-Web-Novel-Reading-Tracker
 
 python3 -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
@@ -248,8 +248,8 @@ CREATE INDEX IF NOT EXISTS idx_novels_rating ON novels (rating);
 ### Which queries they support
 
 The report page filters `novels` by genre, status, and rating range, joins
-to `genres` and `reading_statuses`, and sorts by title. I ran
-`EXPLAIN QUERY PLAN` on the **exact SQL from `build_report_query()`** for all
+to `genres` and `reading_statuses`, and sorts by title. `EXPLAIN QUERY PLAN` was run on the
+**exact SQL from `build_report_query()`** for all
 8 filter combinations (`python3 explain_report_queries.py`; full output in
 `docs/eqp_before.txt` and `docs/eqp_after.txt`). The sample values are
 genre 1, status 2, and rating 8.0–10.0.
@@ -451,8 +451,8 @@ then updates it. With `BEGIN DEFERRED`:
 3. The UPDATE now needs to upgrade to a write. SQLite cannot do that,
    because the snapshot is out of date, so it fails with `SQLITE_BUSY`.
 
-I tested this (`test_deferred_read_then_write_fails_if_another_writer_committed`):
-the upgrade failed with `database is locked` **immediately (0.000 s) even
+The test `test_deferred_read_then_write_fails_if_another_writer_committed`
+shows this: the upgrade failed with `database is locked` **immediately (0.000 s) even
 with a 3-second timeout**, because waiting cannot make an old snapshot
 current again. SQLite's isolation page describes the same case and the fix:
 *"If the BEGIN IMMEDIATE operation succeeds, then no subsequent operations
@@ -607,7 +607,7 @@ How the tests were made trustworthy:
 - **No `sleep()` for ordering:** concurrency tests use separate
   connections with explicit step order, `threading.Event`, or
   `threading.Barrier`.
-- **Tests can fail:** in a scratch copy of the code, I broke things on
+- **Tests can fail:** in a scratch copy of the code, things were broken on
   purpose (removed the report transaction, removed `ROLLBACK`, used
   DEFERRED for edit). Each break made 2–3 tests fail.
 - **Fresh clone:** the repository was cloned into a new folder, `novels.db`
@@ -679,11 +679,10 @@ sqlite3 novels.db "PRAGMA journal_mode; PRAGMA integrity_check; PRAGMA foreign_k
 
 ## 11. AI Usage
 
-AI tools were used in this project as described below. All design choices
-were approved by the student, and all AI output was reviewed by the
-student. The checklist at the end lists the verifications the student must
-perform personally. Items are marked **pending** until the student has
-done them.
+AI tools were used in this project as described below. Claude Code
+carried out each step only after the student approved it. The
+verification is listed in two parts: checks run with Claude Code
+(automated) and checks the student performed personally.
 
 ### ChatGPT
 
@@ -726,8 +725,10 @@ approved each step before the next one started.
   Python, and Flask documentation linked below.
 - **Git:** created the local repository and commits; rewrote the history
   to use the student's GitHub noreply address and remove local paths
-  (approved by the student). No remote has been added and nothing has been
-  pushed.
+  (approved by the student) before anything was published. The repository
+  (branch `main` and tag `before-step3`) was pushed to
+  <https://github.com/JunyongLee-Kyle/CS348-Web-Novel-Reading-Tracker> by
+  the student.
 - **CSRF protection** (requested by the student for the deployment): added
   Flask-WTF `CSRFProtect`, hidden token fields in the three POST forms
   (no visible change), the secret-key loading, cookie settings, and the
@@ -760,25 +761,62 @@ approved each step before the next one started.
     key **on the VM**. They are stored only there, in root-only files,
     and are not in this repository.
 
-### Student verification checklist (pending)
+### Automated verification (run with Claude Code)
 
-| # | Verification | Status |
-|---|---|---|
-| 1 | Read and understood every change (`git log -p`), especially `database.py`, the edit route, and the report route | Pending |
-| 2 | Ran `python3 -m unittest discover -s tests -v` personally and saw 72 tests pass | Pending |
-| 3 | Ran `python3 explain_report_queries.py` and compared it with `docs/eqp_before.txt` | Pending |
-| 4 | Checked in `sqlite3` that the 15 novels have the expected values | Pending |
-| 5 | Used the app in a browser: add, edit, delete, report filters, invalid input | Pending |
-| 6 | Did the lock demo (another connection holds `BEGIN IMMEDIATE`; report still works; save shows "busy"; works after ROLLBACK) on a demo copy | Pending |
-| 7 | Ran `scripts/lock_bug_probe.py` on the old and new code | Pending |
-| 8 | Can explain parameter binding, the leftmost prefix rule, DEFERRED vs. IMMEDIATE, SERIALIZABLE isolation vs. WAL, and the stale-form limitation without notes | Pending |
-| 9 | Read the linked SQLite / Python / Flask documentation for the claims above | Pending |
-| 10 | Confirmed this AI Usage section is accurate and complete | Pending |
-| 11 | Opened <https://35.208.69.28/> from a different network (e.g. a phone on mobile data): no certificate warning, password required, add/edit/delete/report work | Pending |
-| 12 | Read `DEPLOYMENT.md` and the files in `deploy/`; can explain Nginx → Gunicorn → Flask → SQLite, why Basic Auth is HTTPS-only, and why the server uses SQLite 3.55.0 | Pending |
-| 13 | Checked CSRF protection: forms work in the browser, and a POST without a token is rejected (`curl -u cs348:<password> -X POST https://35.208.69.28/delete/999999` → 400 "Invalid or missing form token"; the ID does not exist, so nothing could be deleted even if the check failed) | Pending |
-| 14 | Checked the certificate expiry and renewal timer on the VM (`DEPLOYMENT.md` Section 5) at least once during the grading period | Pending |
-| 15 | Ran (or scheduled) the cleanup in `DEPLOYMENT.md` Section 7 after December 23, 2026, 11:59 PM ET, and confirmed in Billing that charges stopped | Pending |
+- **Test suite:** all 72 `unittest` tests pass on the development Mac
+  (Python 3.13.18, SQLite 3.54.1) and on the server as the service user
+  (SQLite 3.55.0). Output: `docs/test_results.txt`.
+- **Tests can fail:** deliberately broken copies of the code (no report
+  transaction, no `ROLLBACK`, DEFERRED for edit) each made 2–3 tests fail.
+- **Fresh clone:** a new clone with a new virtualenv and a database from
+  `init_db.py` passed the full suite at that time (60 tests).
+- **Query plans:** `EXPLAIN QUERY PLAN` for all 8 report filter
+  combinations before and after the indexes (`docs/eqp_before.txt`,
+  `docs/eqp_after.txt`), plus the "drop each index" check. The deployed
+  database gives identical plans (`docs/deployment/eqp_server.txt`).
+- **Locking bug:** `scripts/lock_bug_probe.py` run against the old
+  (`before-step3`) and current code.
+- **Data preserved:** a hash of every value in all three tables is
+  unchanged after the migration; `integrity_check` is `ok` and
+  `foreign_key_check` finds nothing.
+- **Deployment:** the end-to-end checks in `DEPLOYMENT.md` Section 4
+  (HTTPS, Basic Auth, CSRF, a held write lock, restart, and VM reboot).
+
+### Student verification
+
+Performed personally by the student:
+
+- Read and understood every change (`git log -p`), especially
+  `database.py`, the edit route, and the report route.
+- Ran the test suite and saw all 72 tests pass.
+- Ran `explain_report_queries.py` and compared it with
+  `docs/eqp_before.txt`.
+- Checked the 15 novels in `sqlite3`.
+- Used the app in a browser: add, edit, delete, report filters, and
+  invalid input.
+- Did the lock demo on a demo copy (another connection holds
+  `BEGIN IMMEDIATE`; the report still works; a save shows "busy"; it works
+  again after `ROLLBACK`).
+- Ran `scripts/lock_bug_probe.py` on the old and new code.
+- Read the linked SQLite, Python, and Flask documentation, and can explain
+  parameter binding, the leftmost prefix rule, DEFERRED vs. IMMEDIATE,
+  SERIALIZABLE isolation vs. WAL, and the stale-form limitation.
+- Read `DEPLOYMENT.md` and `deploy/`, and can explain
+  Nginx → Gunicorn → Flask → SQLite and why Basic Auth is HTTPS-only.
+- Opened the deployed site from a different network: no certificate
+  warning, password required, add/edit/delete/report work.
+- Confirmed that the forms work and that a POST without a CSRF token is
+  rejected with 400.
+
+### Deployment maintenance
+
+- **During grading** (until December 23, 2026, 11:59 PM ET): the
+  certificate lasts 160 hours and renews automatically. Its expiry date
+  and the renewal timer are checked with the commands in `DEPLOYMENT.md`
+  Section 5.
+- **After grading:** the cleanup in `DEPLOYMENT.md` Section 7 (delete the
+  VM and its disk, release the static IP, remove the firewall rule),
+  followed by a check in Billing that charges have stopped.
 
 ---
 

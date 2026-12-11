@@ -483,8 +483,8 @@ Browser ─HTTPS─▶ Nginx (TLS, Basic Auth) ─Unix socket─▶ Gunicorn ─
 
 **TA question: "What happens if the certificate expires?"**
 - It lasts 6 days, and a systemd timer renews it automatically about
-  halfway through. I tested a forced renewal: Nginx reloaded and served
-  the new certificate.
+  halfway through. A forced renewal was tested during deployment: Nginx
+  reloaded and served the new certificate (`DEPLOYMENT.md`).
 - If renewal kept failing, browsers would show a warning after expiry.
   The renewal log is in `journalctl -u lego-renew`.
 

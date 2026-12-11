@@ -26,7 +26,7 @@ Browser ──HTTP:80───▶ Nginx: Let's Encrypt challenge files + redirec
 
 | Part | Version / location |
 |---|---|
-| VM | `cs348-novel-tracker`, e2-small (2 vCPU, 2 GB RAM), 20 GB disk, us-central1-a, project `project-7e666e18-b673-47d1-b0d` |
+| VM | `cs348-novel-tracker`, e2-small (2 vCPU, 2 GB RAM), 20 GB disk, us-central1-a, project `<gcp-project-id>` |
 | Static IP | `cs348-novel-tracker-ip` = 35.208.69.28 |
 | OS | Ubuntu 26.04.1 LTS. System Python 3.14.4 and system SQLite 3.46.1 were **not changed** |
 | App Python | Miniforge 26.9.4-2 in `/opt/miniforge3`, env `cs348_stage3`: **Python 3.13.18, SQLite 3.55.0**, Flask 3.1.3, Flask-WTF 1.3.0, Gunicorn 27.0.1 |
@@ -84,7 +84,17 @@ system Python must not be modified.
 
 Commands marked **[Mac]** were run on the developer's Mac. **[VM]** commands
 ran on the VM as root (through `sudo`). The originals were run through
-`gcloud compute ssh kylejylee@cs348-novel-tracker --zone us-central1-a`.
+`gcloud compute ssh <vm-user>@cs348-novel-tracker --zone us-central1-a`.
+
+**Placeholders used below** (replace them with your own values):
+
+| Placeholder | Meaning |
+|---|---|
+| `<gcp-project-id>` | The Google Cloud project ID that holds the VM (Console → project picker) |
+| `<vm-user>` | Your Linux username on the VM (the one `gcloud compute ssh` creates for your Google account) |
+
+The VM name (`cs348-novel-tracker`), zone (`us-central1-a`), and static IP
+name (`cs348-novel-tracker-ip`) are the real values used.
 
 ### 3.1 Access from the Mac
 
@@ -92,12 +102,12 @@ ran on the VM as root (through `sudo`). The originals were run through
 # [Mac] Google Cloud CLI (Homebrew), then sign in through the browser
 brew install --cask gcloud-cli
 gcloud auth login
-gcloud config set project project-7e666e18-b673-47d1-b0d
+gcloud config set project <gcp-project-id>
 gcloud config set compute/zone us-central1-a
 gcloud config set compute/region us-central1
 
 # [Mac] Always name the Linux user (otherwise gcloud uses the Mac username)
-gcloud compute ssh kylejylee@cs348-novel-tracker --zone us-central1-a
+gcloud compute ssh <vm-user>@cs348-novel-tracker --zone us-central1-a
 ```
 
 ### 3.2 Swap (1 GB file on the existing disk)
@@ -137,7 +147,7 @@ To recreate the identical environment elsewhere:
 # [Mac] Package the committed code and make a consistent copy of the local database
 git bundle create novel-tracker.bundle main before-step3
 python3 -c "import sqlite3; s=sqlite3.connect('file:novels.db?mode=ro', uri=True); d=sqlite3.connect('deploy-copy.db'); s.backup(d)"
-gcloud compute scp novel-tracker.bundle deploy-copy.db kylejylee@cs348-novel-tracker:/tmp/ --zone us-central1-a
+gcloud compute scp novel-tracker.bundle deploy-copy.db <vm-user>@cs348-novel-tracker:/tmp/ --zone us-central1-a
 
 # [VM]
 useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin noveltracker
@@ -285,7 +295,7 @@ noted.
 
 ```bash
 # [Mac] log in (always name the user)
-gcloud compute ssh kylejylee@cs348-novel-tracker --zone us-central1-a
+gcloud compute ssh <vm-user>@cs348-novel-tracker --zone us-central1-a
 
 # [VM] status and logs
 systemctl status novel-tracker nginx
@@ -311,7 +321,7 @@ conda Python, as the `noveltracker` user, so no file ends up owned by root.
 ```bash
 # [Mac] after committing
 git bundle create novel-tracker.bundle main
-gcloud compute scp novel-tracker.bundle kylejylee@cs348-novel-tracker:/tmp/ --zone us-central1-a
+gcloud compute scp novel-tracker.bundle <vm-user>@cs348-novel-tracker:/tmp/ --zone us-central1-a
 # [VM]
 git -C /opt/novel-tracker fetch /tmp/novel-tracker.bundle main
 git -C /opt/novel-tracker reset --hard FETCH_HEAD
@@ -352,11 +362,11 @@ Keep everything running until **December 23, 2026, 11:59 PM Eastern
 
 ```bash
 # [Mac] 1. (optional) keep a final copy of the database
-gcloud compute ssh kylejylee@cs348-novel-tracker --zone us-central1-a --command \
+gcloud compute ssh <vm-user>@cs348-novel-tracker --zone us-central1-a --command \
   'sudo systemctl start novel-tracker-backup.service && sudo ls -t /var/lib/novel-tracker/backups | head -1'
-gcloud compute ssh kylejylee@cs348-novel-tracker --zone us-central1-a --command \
+gcloud compute ssh <vm-user>@cs348-novel-tracker --zone us-central1-a --command \
   'sudo cp /var/lib/novel-tracker/backups/<newest file> /tmp/final.db && sudo chmod 644 /tmp/final.db'
-gcloud compute scp kylejylee@cs348-novel-tracker:/tmp/final.db ./final_server_copy.db --zone us-central1-a
+gcloud compute scp <vm-user>@cs348-novel-tracker:/tmp/final.db ./final_server_copy.db --zone us-central1-a
 
 # [Mac] 2. delete the VM. Its boot disk is deleted with it (autoDelete: true was verified).
 gcloud compute instances describe cs348-novel-tracker --zone us-central1-a --format="value(disks[].autoDelete)"   # expect True
