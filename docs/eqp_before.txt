@@ -1,0 +1,58 @@
+Database: novels.db
+Indexes on novels: (none)
+
+== No filters
+   WHERE 1 = 1 ORDER BY n.title   params=[]
+   SCAN n
+   SEARCH g USING INTEGER PRIMARY KEY (rowid=?)
+   SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+   USE TEMP B-TREE FOR ORDER BY
+
+== Genre only
+   WHERE 1 = 1 AND n.genre_id = ? ORDER BY n.title   params=[1]
+   SEARCH g USING INTEGER PRIMARY KEY (rowid=?)
+   SCAN n
+   SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+   USE TEMP B-TREE FOR ORDER BY
+
+== Status only
+   WHERE 1 = 1 AND n.status_id = ? ORDER BY n.title   params=[2]
+   SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+   SCAN n
+   SEARCH g USING INTEGER PRIMARY KEY (rowid=?)
+   USE TEMP B-TREE FOR ORDER BY
+
+== Rating range only
+   WHERE 1 = 1 AND n.rating >= ? AND n.rating <= ? ORDER BY n.title   params=[8.0, 10.0]
+   SCAN n
+   SEARCH g USING INTEGER PRIMARY KEY (rowid=?)
+   SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+   USE TEMP B-TREE FOR ORDER BY
+
+== Genre + status
+   WHERE 1 = 1 AND n.genre_id = ? AND n.status_id = ? ORDER BY n.title   params=[1, 2]
+   SEARCH g USING INTEGER PRIMARY KEY (rowid=?)
+   SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+   SCAN n
+   USE TEMP B-TREE FOR ORDER BY
+
+== Genre + rating
+   WHERE 1 = 1 AND n.genre_id = ? AND n.rating >= ? AND n.rating <= ? ORDER BY n.title   params=[1, 8.0, 10.0]
+   SEARCH g USING INTEGER PRIMARY KEY (rowid=?)
+   SCAN n
+   SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+   USE TEMP B-TREE FOR ORDER BY
+
+== Status + rating
+   WHERE 1 = 1 AND n.status_id = ? AND n.rating >= ? AND n.rating <= ? ORDER BY n.title   params=[2, 8.0, 10.0]
+   SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+   SCAN n
+   SEARCH g USING INTEGER PRIMARY KEY (rowid=?)
+   USE TEMP B-TREE FOR ORDER BY
+
+== Genre + status + rating
+   WHERE 1 = 1 AND n.genre_id = ? AND n.status_id = ? AND n.rating >= ? AND n.rating <= ? ORDER BY n.title   params=[1, 2, 8.0, 10.0]
+   SEARCH g USING INTEGER PRIMARY KEY (rowid=?)
+   SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+   SCAN n
+   USE TEMP B-TREE FOR ORDER BY

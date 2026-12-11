@@ -35,6 +35,23 @@ CREATE TABLE novels (
     CHECK (current_chapter <= total_chapters)
 );
 
+-- Stage 3 indexes, chosen for the /report filters (see README.md).
+-- Keep these in sync with INDEX_STATEMENTS in migrate_stage3.py.
+
+-- Genre filter, genre + status, genre + status + rating range.
+-- Equality columns first; the range column (rating) last.
+CREATE INDEX IF NOT EXISTS idx_novels_genre_status_rating
+    ON novels (genre_id, status_id, rating);
+
+-- Status filter without genre (cannot use the composite index,
+-- whose leftmost column is genre_id).
+CREATE INDEX IF NOT EXISTS idx_novels_status
+    ON novels (status_id);
+
+-- Rating range filter without genre.
+CREATE INDEX IF NOT EXISTS idx_novels_rating
+    ON novels (rating);
+
 -- 4. Insert Genres
 INSERT INTO genres (name) VALUES
 ('Fantasy'),

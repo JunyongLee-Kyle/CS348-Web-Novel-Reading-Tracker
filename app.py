@@ -38,6 +38,48 @@ def parse_novel_form(form):
         int(form["status_id"]),
     )
 
+
+def build_report_query(genre_id=None, status_id=None,
+                       min_rating=None, max_rating=None):
+    """Build the /report SQL and its parameter list.
+
+    Kept in one function so the /report route, the EXPLAIN QUERY PLAN
+    script (explain_report_queries.py), and the tests all run exactly
+    the same SQL.
+    """
+    # Dynamic SQL, built safely: only FIXED strings written in this file
+    # (" AND n.genre_id = ?", ...) are appended to the query text. User
+    # values go only into `params` and are bound to the ? placeholders,
+    # so they are always treated as data, never as SQL.
+    query = """
+        SELECT n.*, g.name AS genre, s.name AS status
+        FROM novels n
+        JOIN genres g ON n.genre_id = g.genre_id
+        JOIN reading_statuses s ON n.status_id = s.status_id
+        WHERE 1 = 1
+    """
+    params = []
+
+    if genre_id is not None:
+        query += " AND n.genre_id = ?"
+        params.append(genre_id)
+
+    if status_id is not None:
+        query += " AND n.status_id = ?"
+        params.append(status_id)
+
+    if min_rating is not None:
+        query += " AND n.rating >= ?"
+        params.append(min_rating)
+
+    if max_rating is not None:
+        query += " AND n.rating <= ?"
+        params.append(max_rating)
+
+    query += " ORDER BY n.title"
+
+    return query, params
+
 @app.route("/")
 def index():
     conn = get_db_connection()
@@ -186,36 +228,7 @@ def report():
     min_rating = request.args.get("min_rating", type=parse_finite_float)
     max_rating = request.args.get("max_rating", type=parse_finite_float)
 
-    # Dynamic SQL, built safely: only FIXED strings written in this file
-    # (" AND n.genre_id = ?", ...) are appended to the query text. User
-    # values go only into `params` and are bound to the ? placeholders,
-    # so they are always treated as data, never as SQL.
-    query = """
-        SELECT n.*, g.name AS genre, s.name AS status
-        FROM novels n
-        JOIN genres g ON n.genre_id = g.genre_id
-        JOIN reading_statuses s ON n.status_id = s.status_id
-        WHERE 1 = 1
-    """
-    params = []
-
-    if genre_id is not None:
-        query += " AND n.genre_id = ?"
-        params.append(genre_id)
-
-    if status_id is not None:
-        query += " AND n.status_id = ?"
-        params.append(status_id)
-
-    if min_rating is not None:
-        query += " AND n.rating >= ?"
-        params.append(min_rating)
-
-    if max_rating is not None:
-        query += " AND n.rating <= ?"
-        params.append(max_rating)
-
-    query += " ORDER BY n.title"
+    query, params = build_report_query(genre_id, status_id, min_rating, max_rating)
 
     novels = conn.execute(query, params).fetchall()
 
